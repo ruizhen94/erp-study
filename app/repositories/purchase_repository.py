@@ -21,14 +21,11 @@ def get_inventory(material_id: str) -> Inventory:
 def get_contract(supplier_id: str, material_id: str) -> Contract:
     return Contract(valid=True, unit_price=Decimal("2850"))
 
-
 def get_budget(material_id: str) -> Budget:
     return Budget(available=True, owner="procurement_manager")
 
-
 def next_purchase_no() -> str:
     """占用下一个采购单号。
-
     单号的生成规则属于"基础设施"职责：真实项目是数据库序列或外部系统，
     所以放在仓储层，而不是写在业务判断里。
     """

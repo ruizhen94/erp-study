@@ -6,17 +6,19 @@
 - 判断规则写成纯函数，同样的输入永远得到同样的输出，单测不需要连数据库
 """
 
-from app.models.purchase import PurchaseEvidence
+from typing import Final
+
+from app.models.purchase import Evidence
 from app.repositories import purchase_repository
 from app.schemas.purchase import ActionName, PurchaseDecisionOut, PurchaseRequestIn
 
-ACTION_CREATE: ActionName = "create_purchase_request"
-ACTION_HOLD: ActionName = "hold"
+ACTION_CREATE: Final[ActionName] = "create_purchase_request"
+ACTION_HOLD: Final[ActionName] = "hold"
 
 
-def collect_evidence(payload: PurchaseRequestIn) -> PurchaseEvidence:
+def collect_evidence(payload: PurchaseRequestIn) -> Evidence:
     """把判断要用的外部数据一次性取齐，后续流程不再关心数据来源。"""
-    return PurchaseEvidence(
+    return Evidence(
         material_id=payload.material_id,
         inventory=purchase_repository.get_inventory(payload.material_id),
         contract=purchase_repository.get_contract(
@@ -26,7 +28,7 @@ def collect_evidence(payload: PurchaseRequestIn) -> PurchaseEvidence:
     )
 
 
-def decide(evidence: PurchaseEvidence) -> tuple[ActionName, str]:
+def decide(evidence: Evidence) -> tuple[ActionName, str]:
     """纯规则函数：只读证据，返回动作和原因，不做任何副作用。"""
     if not evidence.inventory.below_safety:
         return (

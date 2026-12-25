@@ -68,3 +68,25 @@ export interface BusinessPatch {
   schema_version: string;
   created_at: string;
 }
+
+// ---------- 采购异常处理（对应后端 app/schemas/purchase.py） ----------
+
+/** 决策动作：只有这两种，写错就编译报错 */
+export type ActionName = "create_purchase_request" | "hold";
+
+/** POST /purchases/agent/handle 的入参 */
+export interface PurchaseRequestIn {
+  action: ActionName;
+  material_id: string;
+  supplier_id: string;
+  quantity: number;
+  requester: string;
+}
+
+/** 决策出参：total_amount 是字符串，后端用 Decimal 避免浮点误差 */
+export interface PurchaseDecisionOut {
+  action: ActionName;
+  reason: string;
+  purchase_no: string | null;
+  total_amount: string | null;
+}

@@ -11,8 +11,10 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
+# 采购领域对象
 
-@dataclass(frozen=True)
+# 库存快照
+@dataclass(frozen=True, slots=True)
 class Inventory:
     """库存快照。"""
 
@@ -21,15 +23,16 @@ class Inventory:
 
     @property
     def below_safety(self) -> bool:
-        """是否低于安全库存。
-
-        把"低于安全库存"的判断收进对象本身，
-        避免 service 里到处出现 available < safety_stock 这种裸比较。
+        """可用库存是否低于安全库存。
+           把"低于安全库存"的判断收进对象本身，
+           避免 service 里到处出现 available < safety_stock 这种裸比较。
         """
+
         return self.available < self.safety_stock
 
 
-@dataclass(frozen=True)
+# 合同快照
+@dataclass(frozen=True, slots=True)
 class Contract:
     """合同快照。金额用 Decimal，避免 float 的精度误差。"""
 
@@ -37,7 +40,8 @@ class Contract:
     unit_price: Decimal
 
 
-@dataclass(frozen=True)
+# 预算快照
+@dataclass(frozen=True, slots=True)
 class Budget:
     """预算快照。"""
 
@@ -45,8 +49,9 @@ class Budget:
     owner: str
 
 
-@dataclass(frozen=True)
-class PurchaseEvidence:
+# 证据快照
+@dataclass(frozen=True, slots=True)
+class Evidence:
     """一次判断所需的全部证据，收集齐了再交给规则。"""
 
     material_id: str

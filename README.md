@@ -18,30 +18,63 @@ FastAPI + React 的学习项目：采购异常处理、证据与业务变更单�
 后端依赖（虚拟环境已存在时跳过前两行）：
 
 ```powershell
+# PowerShell / cmd
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-前端依赖：
+```bash
+# bash / Git Bash / WSL
+python -m venv .venv
+./.venv/Scripts/python.exe -m pip install -r requirements.txt
+```
 
-```powershell
+前端依赖（两种 shell 写法相同）：
+
+```bash
 cd web
 npm install
 ```
+
+> **路径写法规则**：PowerShell / cmd 用反斜杠 `\`；bash 系列用正斜杠 `/`。
+> bash 里 `\` 是转义符，写成 `.\.venv\Scripts\python.exe` 会被吃掉斜杠，
+> 报 `bash: ..venvScriptspython.exe: command not found`。
 
 ## 3. 启动（开两个终端）
 
 **终端 1：后端**
 
 ```powershell
+# PowerShell / cmd
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+```bash
+# bash / Git Bash / WSL
+./.venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+也可以先激活虚拟环境，之后直接用 `python`：
+
+```bash
+source .venv/Scripts/activate                  # bash
+```
+
+```powershell
+.\.venv\Scripts\Activate.ps1                   # PowerShell（若报策略限制，先执行 Set-ExecutionPolicy -Scope Process RemoteSigned）
+```
+
+激活后两种 shell 命令相同：
+
+```bash
+python -m uvicorn app.main:app --reload --port 8000
 ```
 
 `--reload` 表示改完后端代码自动重启（开发环境用）；部署环境要去掉它，避免多进程监听文件。
 
-**终端 2：前端**
+**终端 2：前端**（两种 shell 写法相同）
 
-```powershell
+```bash
 cd web
 npm run dev
 ```
@@ -69,13 +102,16 @@ npm run dev
 
 ## 5. 常用命令
 
-| 用途 | 命令 |
+| 用途 | 命令（PowerShell） |
 | --- | --- |
 | 前端类型检查 + 构建 | `cd web; npm run build` |
 | 预览构建产物 | `cd web; npm run preview` |
 | 运行后端测试 | `.\.venv\Scripts\python.exe -m pytest` |
 | 跑 Pydantic 练习脚本 | `.\.venv\Scripts\python.exe "app\schemas\purchase.py"` |
 | 跑证据模型练习脚本 | `.\.venv\Scripts\python.exe "app\schemas\evidence.py"` |
+
+> bash 版只需替换解释器路径：`.\.venv\Scripts\python.exe "app\schemas\purchase.py"`
+> → `./.venv/Scripts/python.exe app/schemas/purchase.py`。`cd web; npm run build` 两种 shell 都能用。
 
 > 练习脚本的代码都在文件末尾的 `if __name__ == "__main__":` 里，
 > 被 `app` 导入时不会执行，所以不会影响服务启动。
@@ -96,6 +132,14 @@ Stop-Process -Id <上一步查到的 PID>
 ```
 
 **端口 5173 被占用**：Vite 会自动换成 5174，看终端输出的地址即可。
+
+**`bash: ..venvScriptspython.exe: command not found`**
+
+把 PowerShell 的路径写法贴进了 bash，`\` 被当成转义符吃掉。换成正斜杠：
+
+```bash
+./.venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8000
+```
 
 **前端请求全部失败**：先看 `http://127.0.0.1:8000/health`，后端没起或端口不对。
 

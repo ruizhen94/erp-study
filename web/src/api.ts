@@ -1,7 +1,12 @@
 // 接口封装：对应后端 app/api/evidence.py 的三个接口。
 // 走 Vite 代理 /api → http://127.0.0.1:8000，所以这里不写完整域名。
 
-import type { BusinessPatch, PatchDraftIn } from "./types";
+import type {
+  BusinessPatch,
+  PatchDraftIn,
+  PurchaseDecisionOut,
+  PurchaseRequestIn,
+} from "./types";
 
 const BASE = "/api";
 
@@ -64,5 +69,14 @@ export function getPatch(patchId: string): Promise<BusinessPatch> {
 export function submitPatch(patchId: string): Promise<BusinessPatch> {
   return request<BusinessPatch>(`/evidence/patches/${patchId}/submit`, {
     method: "POST",
+  });
+}
+
+/** 判断决策：状态机不合法时后端返回 409 */
+/** 采购异常处理决策：库存 / 合同 / 预算三条规则由后端判断，前端只读结果 */
+export function handlePurchase(payload: PurchaseRequestIn): Promise<PurchaseDecisionOut> {
+  return request<PurchaseDecisionOut>("/purchases/agent/handle", {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }
