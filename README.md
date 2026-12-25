@@ -1,0 +1,141 @@
+# ERP Study
+
+FastAPI + React 的学习项目：采购异常处理、证据与业务变更单（分层架构练习）。
+
+- 后端：Python 3.12 + FastAPI + Pydantic v2，代码在 `app/`
+- 前端：React 18.3 + TypeScript + Vite 5，代码在 `web/`
+- 笔记：`note/`（按编号顺序阅读）
+
+## 1. 环境要求
+
+| 依赖 | 版本 |
+| --- | --- |
+| Python | 3.12 |
+| Node.js | 18+ |
+
+## 2. 首次安装
+
+后端依赖（虚拟环境已存在时跳过前两行）：
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+前端依赖：
+
+```powershell
+cd web
+npm install
+```
+
+## 3. 启动（开两个终端）
+
+**终端 1：后端**
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+`--reload` 表示改完后端代码自动重启（开发环境用）；部署环境要去掉它，避免多进程监听文件。
+
+**终端 2：前端**
+
+```powershell
+cd web
+npm run dev
+```
+
+启动后访问：
+
+| 地址 | 说明 |
+| --- | --- |
+| http://localhost:5173 | 前端页面 |
+| http://127.0.0.1:8000/docs | 后端 Swagger 接口文档 |
+| http://127.0.0.1:8000/health | 健康检查，返回 `{"status":"ok"}` |
+
+## 4. 前后端如何连起来
+
+前端不写后端域名，统一请求 `/api/...`，由 Vite 代理转发到 `127.0.0.1:8000`
+（配置见 `web/vite.config.ts`）。浏览器看到的是同源请求，所以**后端不需要配置 CORS**。
+
+```text
+浏览器 → http://localhost:5173/api/evidence/patches
+        → Vite 代理去掉 /api
+        → http://127.0.0.1:8000/evidence/patches
+```
+
+注意：后端必须先启动，否则前端页面能打开但请求会失败（网络错误卡片）。
+
+## 5. 常用命令
+
+| 用途 | 命令 |
+| --- | --- |
+| 前端类型检查 + 构建 | `cd web; npm run build` |
+| 预览构建产物 | `cd web; npm run preview` |
+| 运行后端测试 | `.\.venv\Scripts\python.exe -m pytest` |
+| 跑 Pydantic 练习脚本 | `.\.venv\Scripts\python.exe "app\schemas\purchase.py"` |
+| 跑证据模型练习脚本 | `.\.venv\Scripts\python.exe "app\schemas\evidence.py"` |
+
+> 练习脚本的代码都在文件末尾的 `if __name__ == "__main__":` 里，
+> 被 `app` 导入时不会执行，所以不会影响服务启动。
+
+## 6. 常见问题
+
+**端口 8000 被占用**
+
+```text
+ERROR: [Errno 10048] error while attempting to bind on address ('127.0.0.1', 8000)
+```
+
+说明已有一个后端在跑。先确认再决定是否结束它：
+
+```powershell
+Get-NetTCPConnection -LocalPort 8000 -State Listen | Select-Object OwningProcess
+Stop-Process -Id <上一步查到的 PID>
+```
+
+**端口 5173 被占用**：Vite 会自动换成 5174，看终端输出的地址即可。
+
+**前端请求全部失败**：先看 `http://127.0.0.1:8000/health`，后端没起或端口不对。
+
+## 7. 目录结构
+
+```text
+app/
+├── main.py                 应用入口、路由挂载
+├── api/                    HTTP 层：收请求、返状态码
+├── schemas/                边界契约：Pydantic 模型（含练习脚本）
+├── models/                 领域对象：dataclass + 业务判断
+├── repositories/           数据来源：模拟库存/合同/预算、发号
+└── services/               业务规则：纯函数 + 编排
+web/
+├── vite.config.ts          /api 代理
+└── src/
+    ├── types.ts            与 schemas 对应的类型契约
+    ├── api.ts              请求封装与错误体解析
+    └── App.tsx             页面
+note/                       学习笔记
+```
+
+## 8. 主要接口
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/health` | 健康检查 |
+| GET / POST | `/tasks` | 任务列表 / 创建 |
+| POST | `/purchases/agent/handle` | 采购异常处理决策 |
+| POST | `/evidence/patches` | 起草业务变更单（201） |
+| GET | `/evidence/patches/{id}` | 查询变更单（不存在返回 404） |
+| POST | `/evidence/patches/{id}/submit` | 提交审批（状态非法返回 409） |
+
+## 9. 笔记索引
+
+| 文件 | 内容 |
+| --- | --- |
+| `note/目标1.md` / `note/目标2.md` | 学习目标、Pydantic 基础：校验、序列化、易错点 |
+| `note/1.项目初始化.md` | 环境搭建与项目初始化过程 |
+| `note/2.采购流程分层重构.md` | 采购流程从单文件到五层 |
+| `note/3.证据与变更单分层重构.md` | 证据 + BusinessPatch 分层与状态机 |
+| `note/4.变更单前端工程.md` | 前端工程化：契约、请求层、架构决策 |
+| `note/5.React18学习手册.md` | React 18.3 全部 API、重难点、踩坑清单 |
