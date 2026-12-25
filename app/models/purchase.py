@@ -58,3 +58,4 @@ class Evidence:
     inventory: Inventory
     contract: Contract
     budget: Budget
+    quantity: int
