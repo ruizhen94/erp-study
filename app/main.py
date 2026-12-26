@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from app.api.evidence import router as evidence_router
 from app.api.purchases import router as purchases_router
 from app.api.tasks import router as tasks_router
+from app.api.workflows import router as workflows_router
 from app.db.database import init_db
 
 
@@ -31,6 +32,7 @@ app = FastAPI(
 app.include_router(tasks_router)
 app.include_router(purchases_router)
 app.include_router(evidence_router)
+app.include_router(workflows_router)
 
 
 @app.get("/health", tags=["meta"])

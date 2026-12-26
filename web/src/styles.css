@@ -145,29 +145,43 @@ pre {
   color: var(--muted);
 }
 
-.badge--pending_approval {
-  color: #9a6700;
-  border-color: #d4a72c;
-  background: #fff8c5;
-}
-
-.badge--approved {
+.badge--approved,
+.badge--completed {
   color: var(--ok);
   border-color: #4ac26b;
   background: #dafbe1;
 }
 
 .badge--rejected,
-.badge--failed {
+.badge--failed,
+.badge--denied {
   color: var(--danger);
   border-color: #ff8182;
   background: #ffebe9;
+}
+
+.badge--pending_approval {
+  color: #9a6700;
+  border-color: #d4a72c;
+  background: #fff8c5;
 }
 
 .hint {
   margin: 8px 0 0;
   color: var(--muted);
   font-size: 13px;
+}
+
+/* 工作流节点路径：按执行顺序展示，序号由 ol 自带 */
+.path {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.path li {
+  margin: 2px 0;
 }
 
 details {

@@ -54,6 +54,17 @@ npm install
 ./.venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
+两种 shell 的写法对照（记住这一条就不会再踩）：
+
+| shell | 直接调用解释器 | 激活虚拟环境 |
+| --- | --- | --- |
+| PowerShell / cmd | `.\.venv\Scripts\python.exe` | `.\.venv\Scripts\Activate.ps1` |
+| bash / Git Bash / WSL | `./.venv/Scripts/python.exe` | `source .venv/Scripts/activate` |
+
+**bash 里 `\` 是转义符**，把 PowerShell 的路径原样贴进去会被"吃掉"，报
+`bash: ..venvScriptspython.exe: command not found`。判断当前 shell：提示符以 `$` 结尾是 bash，
+以 `PS C:\...>` 开头是 PowerShell。
+
 也可以先激活虚拟环境，之后直接用 `python`：
 
 ```bash
@@ -69,6 +80,12 @@ source .venv/Scripts/activate                  # bash
 ```bash
 python -m uvicorn app.main:app --reload --port 8000
 ```
+
+> **注意**：这里的 `python` 必须是**已激活的虚拟环境**（提示符前有 `(.venv)`）。
+> 没激活时 `python` 会落到全局解释器，而依赖只装在 `.venv` 里，启动会报
+> `ModuleNotFoundError: No module named 'langgraph'`。
+> 最稳的写法始终是直接用虚拟环境解释器，不依赖是否激活：
+> `.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000`
 
 `--reload` 表示改完后端代码自动重启（开发环境用）；部署环境要去掉它，避免多进程监听文件。
 
@@ -133,13 +150,53 @@ Stop-Process -Id <上一步查到的 PID>
 
 **端口 5173 被占用**：Vite 会自动换成 5174，看终端输出的地址即可。
 
+**`ModuleNotFoundError: No module named 'langgraph'`**
+
+用全局 Python 启动了服务，不是项目的 `.venv`（`langgraph` 等依赖只在虚拟环境里）。报错栈里如果出现
+`...\Programs\Python\Python312\Lib\site-packages\uvicorn\...`，就说明用错解释器了。
+
+```powershell
+# 推荐：显式用虚拟环境解释器，不依赖是否激活
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+```powershell
+# 或者先激活虚拟环境，再用 python
+.\.venv\Scripts\Activate.ps1
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+自查当前用的是哪个解释器：
+
+```powershell
+python -c "import sys; print(sys.executable)"
+```
+
+输出里带 `erp-study\.venv` 才是对的。确实要用全局 Python 的话，得在全局再执行一次
+`pip install -r requirements.txt`（不推荐，容易和项目环境不一致）。
+
 **`bash: ..venvScriptspython.exe: command not found`**
 
-把 PowerShell 的路径写法贴进了 bash，`\` 被当成转义符吃掉。换成正斜杠：
+在 Git Bash 里贴了 PowerShell 的路径写法，`\` 被当成转义符吃掉了：`.\.venv\Scripts\python.exe`
+变成了 `..venvScriptspython.exe`。提示符以 `$` 结尾就说明当前是 bash。
 
 ```bash
+# 直接调用：用正斜杠
 ./.venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8000
 ```
+
+```bash
+# 或者先激活虚拟环境，再用 python
+source .venv/Scripts/activate
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+| shell | 直接调用解释器 | 激活虚拟环境 |
+| --- | --- | --- |
+| PowerShell / cmd | `.\.venv\Scripts\python.exe` | `.\.venv\Scripts\Activate.ps1` |
+| bash / Git Bash / WSL | `./.venv/Scripts/python.exe` | `source .venv/Scripts/activate` |
+
+bash 下跑练习脚本同理：`./.venv/Scripts/python.exe app/schemas/purchase.py`。
 
 **前端请求全部失败**：先看 `http://127.0.0.1:8000/health`，后端没起或端口不对。
 
@@ -150,9 +207,10 @@ app/
 ├── main.py                 应用入口、路由挂载
 ├── api/                    HTTP 层：收请求、返状态码
 ├── schemas/                边界契约：Pydantic 模型（含练习脚本）
-├── models/                 领域对象：dataclass + 业务判断
+├── models/                 领域对象：dataclass + 业务判断（langGraph.py 是教学稿）
+├── graphs/                 LangGraph 图定义：采购工作流
 ├── repositories/           数据来源：模拟库存/合同/预算、发号
-└── services/               业务规则：纯函数 + 编排
+└── services/               业务规则：纯函数 + 编排（含工作流 start / resume）
 web/
 ├── vite.config.ts          /api 代理
 └── src/
@@ -172,6 +230,8 @@ note/                       学习笔记
 | POST | `/evidence/patches` | 起草业务变更单（201） |
 | GET | `/evidence/patches/{id}` | 查询变更单（不存在返回 404） |
 | POST | `/evidence/patches/{id}/submit` | 提交审批（状态非法返回 409） |
+| POST | `/workflows/purchase/run` | 启动采购工作流（LangGraph，201） |
+| POST | `/workflows/purchase/{run_id}/approve` | 审批暂停中的工作流（不存在/已结束 404） |
 
 ## 9. 笔记索引
 
@@ -183,3 +243,6 @@ note/                       学习笔记
 | `note/3.证据与变更单分层重构.md` | 证据 + BusinessPatch 分层与状态机 |
 | `note/4.变更单前端工程.md` | 前端工程化：契约、请求层、架构决策 |
 | `note/5.React18学习手册.md` | React 18.3 全部 API、重难点、踩坑清单 |
+| `note/6.最小业务流程总结.md` | 最小业务流程的一页速查 |
+| `note/7.langGraph教程与重构记录.md` | 从教学脚本到可联调接口 + 前端的完整重构过程 |
+| `note/8.langGraph详细讲解.md` | LangGraph 概念逐块拆解：State / 节点 / 条件边 / interrupt |

@@ -6,6 +6,9 @@ import type {
   PatchDraftIn,
   PurchaseDecisionOut,
   PurchaseRequestIn,
+  WorkflowDecision,
+  WorkflowRunIn,
+  WorkflowRunOut,
 } from "./types";
 
 const BASE = "/api";
@@ -78,5 +81,24 @@ export function handlePurchase(payload: PurchaseRequestIn): Promise<PurchaseDeci
   return request<PurchaseDecisionOut>("/purchases/agent/handle", {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+/** 启动采购工作流（LangGraph）：可能直接跑完，也可能停在人工审批 */
+export function runPurchaseWorkflow(payload: WorkflowRunIn): Promise<WorkflowRunOut> {
+  return request<WorkflowRunOut>("/workflows/purchase/run", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/** 审批暂停中的工作流：run_id 过期或流程已结束会返回 404 */
+export function decidePurchaseWorkflow(
+  runId: string,
+  decision: WorkflowDecision,
+): Promise<WorkflowRunOut> {
+  return request<WorkflowRunOut>(`/workflows/purchase/${runId}/approve`, {
+    method: "POST",
+    body: JSON.stringify({ decision }),
   });
 }

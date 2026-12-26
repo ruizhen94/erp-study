@@ -1,7 +1,15 @@
 import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 
-import { ApiError, createPatch, getPatch, submitPatch, handlePurchase } from "./api";
+import {
+  ApiError,
+  createPatch,
+  decidePurchaseWorkflow,
+  getPatch,
+  handlePurchase,
+  runPurchaseWorkflow,
+  submitPatch,
+} from "./api";
 import type {
   ActionName,
   BusinessPatch,
@@ -10,6 +18,10 @@ import type {
   PurchaseDecisionOut,
   PurchaseRequestIn,
   RiskLevel,
+  WorkflowDecision,
+  WorkflowRunIn,
+  WorkflowRunOut,
+  WorkflowStatus,
 } from "./types";
 
 const STATUS_TEXT: Record<PatchStatus, string> = {
@@ -30,6 +42,28 @@ const RISK_TEXT: Record<RiskLevel, string> = {
 const ACTION_TEXT: Record<ActionName, string> = {
   create_purchase_request: "建议创建采购申请",
   hold: "暂缓采购",
+};
+
+/** 工作流状态文案：后端新增状态时，这里不补齐就编译报错（穷尽性检查） */
+const WORKFLOW_TEXT: Record<WorkflowStatus, string> = {
+  pending_approval: "等待人工审批",
+  completed: "已完成",
+  denied: "策略拒绝",
+  rejected: "审批驳回",
+  failed: "写回失败",
+};
+
+/** 节点名 → 中文。后端图里新增节点时不会报错，所以这里用兜底 `?? node` */
+const NODE_TEXT: Record<string, string> = {
+  collect_evidence: "收集证据",
+  draft_business_patch: "生成变更单草稿",
+  policy_check: "策略判断",
+  request_approval: "人工审批",
+  write_back_erp: "写回 ERP",
+  record_audit: "记录审计",
+  finish_denied: "结束：拒绝",
+  finish_rejected: "结束：驳回",
+  finish_failed: "结束：失败",
 };
 
 interface FormState {
@@ -53,7 +87,7 @@ const INITIAL_FORM: FormState = {
 };
 
 /** 当前在跑哪个请求，用它做"逐按钮"的禁用与文案，而不是一个笼统的 loading */
-type Pending = "draft" | "submit" | "refresh" | "agent";
+type Pending = "draft" | "submit" | "refresh" | "agent" | "workflow" | "approve";
 
 interface ErrorState {
   title: string;
@@ -64,6 +98,7 @@ export default function App() {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [patch, setPatch] = useState<BusinessPatch | null>(null);
   const [decision, setDecision] = useState<PurchaseDecisionOut | null>(null);
+  const [workflow, setWorkflow] = useState<WorkflowRunOut | null>(null);
   const [error, setError] = useState<ErrorState | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
 
@@ -126,6 +161,16 @@ export default function App() {
     };
   }
 
+  /** 工作流入参：和决策一样只给业务意图，走哪条分支由后端图决定 */
+  function buildWorkflowPayload(): WorkflowRunIn {
+    return {
+      task_id: `task-${form.material_id}`,
+      material_id: form.material_id,
+      supplier_id: form.supplier_id,
+      quantity: Number(form.quantity),
+    };
+  }
+
   async function run<T>(
     task: Pending,
     action: () => Promise<T>,
@@ -165,6 +210,22 @@ export default function App() {
   async function handleAgent() {
     if (!checkInput()) return;
     await run("agent", () => handlePurchase(buildDecisionPayload()), setDecision);
+  }
+
+  /** 启动工作流：可能直接完成，也可能停在 pending_approval 等审批 */
+  async function handleWorkflow() {
+    if (!checkInput()) return;
+    await run("workflow", () => runPurchaseWorkflow(buildWorkflowPayload()), setWorkflow);
+  }
+
+  /** 审批：把 run_id 和决定回传给后端，图从 interrupt 处继续执行 */
+  async function handleWorkflowDecision(next: WorkflowDecision) {
+    if (!workflow) return;
+    await run(
+      "approve",
+      () => decidePurchaseWorkflow(workflow.run_id, next),
+      setWorkflow,
+    );
   }
 
   async function handleSubmit() {
@@ -260,6 +321,74 @@ export default function App() {
           </dl>
         </section>
       )}
+
+      <section className="card">
+        <h2>采购工作流（LangGraph）</h2>
+        <p className="hint">
+          数量 ≥ 50 触发人工审批；供应商填 SUP-TIMEOUT 演示写回重试；物料填 BLOCKED-1 演示策略拒绝。
+        </p>
+        <div className="actions">
+          <button type="button" onClick={handleWorkflow} disabled={busy}>
+            {pending === "workflow" ? "运行中…" : "运行工作流"}
+          </button>
+        </div>
+
+        {workflow && (
+          <>
+            <dl className="kv">
+              <dt>状态</dt>
+              <dd>
+                <span className={`badge badge--${workflow.status}`}>
+                  {WORKFLOW_TEXT[workflow.status]}
+                </span>
+              </dd>
+              <dt>run_id</dt>
+              <dd className="mono">{workflow.run_id}</dd>
+              <dt>审批结果</dt>
+              <dd>{workflow.approval_status}</dd>
+            </dl>
+
+            <ol className="path">
+              {workflow.node_path.map((node, index) => (
+                <li key={`${node}-${index}`}>{NODE_TEXT[node] ?? node}</li>
+              ))}
+            </ol>
+
+            {workflow.status === "pending_approval" && (
+              <div className="actions">
+                <button
+                  type="button"
+                  onClick={() => handleWorkflowDecision("approved")}
+                  disabled={busy}
+                >
+                  {pending === "approve" ? "提交中…" : "批准"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleWorkflowDecision("rejected")}
+                  disabled={busy}
+                >
+                  驳回
+                </button>
+              </div>
+            )}
+
+            {workflow.approval_payload && (
+              <details>
+                <summary>交给审批系统的信息（interrupt 载荷）</summary>
+                <pre>{JSON.stringify(workflow.approval_payload, null, 2)}</pre>
+              </details>
+            )}
+
+            {workflow.writeback_result && (
+              <details>
+                <summary>写回 ERP 的结果</summary>
+                <pre>{JSON.stringify(workflow.writeback_result, null, 2)}</pre>
+              </details>
+            )}
+          </>
+        )}
+      </section>
 
       {patch && (
         <section className="card">

@@ -90,3 +90,64 @@ export interface PurchaseDecisionOut {
   purchase_no: string | null;
   total_amount: string | null;
 }
+
+// ---------- 采购工作流（对应后端 app/schemas/workflow.py / app/graphs/purchase_graph.py） ----------
+
+/** 工作流整体状态：前端据此决定渲染「审批按钮」还是「结果卡片」 */
+export type WorkflowStatus =
+  | "pending_approval"
+  | "completed"
+  | "denied"
+  | "rejected"
+  | "failed";
+
+/** 审批动作：与后端 WorkflowDecision 一一对应 */
+export type WorkflowDecision = "approved" | "rejected";
+
+/** 审批节点的结果，由后端图内部判定 */
+export type WorkflowApprovalStatus =
+  | "not_started"
+  | "pending"
+  | "not_required"
+  | "approved"
+  | "rejected";
+
+/** POST /workflows/purchase/run 的入参：只给业务意图，走哪条分支由图决定 */
+export interface WorkflowRunIn {
+  task_id: string;
+  material_id: string;
+  supplier_id: string;
+  quantity: number;
+}
+
+/** 审批节点移交给外部系统的信息（interrupt 的载荷） */
+export interface WorkflowApprovalPayload {
+  task_id: string;
+  title: string;
+  patch: {
+    target_system: string;
+    operation: string;
+    material_id: string;
+    supplier_id: string;
+    quantity: number;
+    idempotency_key: string;
+  };
+}
+
+/** 写回 ERP 的结果：success / timeout */
+export interface WorkflowWritebackResult {
+  status: "success" | "timeout";
+  external_id?: string;
+  idempotency_key: string;
+}
+
+/** 工作流运行结果：node_path 是已经过的节点，按执行顺序 */
+export interface WorkflowRunOut {
+  run_id: string;
+  task_id: string;
+  status: WorkflowStatus;
+  node_path: string[];
+  approval_status: WorkflowApprovalStatus;
+  approval_payload: WorkflowApprovalPayload | null;
+  writeback_result: WorkflowWritebackResult | null;
+}
