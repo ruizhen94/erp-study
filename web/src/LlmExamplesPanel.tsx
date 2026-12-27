@@ -15,7 +15,17 @@ const CATEGORY_TEXT: Record<(typeof CATEGORY_ORDER)[number], string> = {
   llm: "LLM 教学版与实战版",
 };
 
-export default function LlmExamplesPanel() {
+interface LlmExamplesPanelProps {
+  /** 只展示某一类示例；不传则展示全部 */
+  category?: ExampleCase["category"];
+  /** 面板标题，默认“示例库” */
+  title?: string;
+}
+
+export default function LlmExamplesPanel({
+  category,
+  title = "示例库：所有演示过的例子",
+}: LlmExamplesPanelProps) {
   const [catalog, setCatalog] = useState<ExampleCatalogOut | null>(null);
   const [outcomes, setOutcomes] = useState<Record<string, ExampleRunResult[]>>({});
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -53,9 +63,11 @@ export default function LlmExamplesPanel() {
     }
   }
 
+  const visibleCases: ExampleCase[] =
+    catalog?.cases.filter((item) => !category || item.category === category) ?? [];
+
   async function runAll() {
-    if (!catalog) return;
-    for (const example of catalog.cases) {
+    for (const example of visibleCases) {
       await run(example);
     }
   }
@@ -72,7 +84,7 @@ export default function LlmExamplesPanel() {
   return (
     <section className="card">
       <div className="card__head">
-        <h2>示例库：所有演示过的例子</h2>
+        <h2>{title}</h2>
         <div className="toolbar">
           <button type="button" onClick={load}>
             重新加载
@@ -84,7 +96,8 @@ export default function LlmExamplesPanel() {
       </div>
 
       <p className="hint">
-        共 {catalog?.total ?? 0} 条，覆盖采购决策、变更单状态机、工作流四个分支和 LLM 全部分支。
+        共 {catalog ? visibleCases.length : 0} 条
+        {category ? "，只显示当前模块的示例" : "，覆盖采购决策、变更单、工作流与 LLM"}。
         点“运行”会真实调用后端接口；带占位符的步骤用上一步响应里的 patch_id / run_id 填充。
       </p>
 
@@ -94,15 +107,15 @@ export default function LlmExamplesPanel() {
         </div>
       )}
 
-      {CATEGORY_ORDER.map((category) => {
-        const items = catalog?.cases.filter((item) => item.category === category) ?? [];
+      {(category ? [category] : CATEGORY_ORDER).map((group) => {
+        const items = visibleCases.filter((item) => item.category === group);
         if (items.length === 0) {
           return null;
         }
 
         return (
-          <div key={category}>
-            <h3>{CATEGORY_TEXT[category]}</h3>
+          <div key={group}>
+            <h3>{CATEGORY_TEXT[group]}</h3>
             <div className="examples">
               {items.map((example) => {
                 const steps = outcomes[example.key];

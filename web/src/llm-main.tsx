@@ -17,6 +17,11 @@ createRoot(document.getElementById("root")!).render(
           同一套网关，三种看法：教学版用固定样例解释五层结构与路由规则；实战版由你输入证据与
           约束；示例库把项目里演示过的全部例子保存下来，可逐条重放。默认 dry-run，不需要密钥。
         </p>
+        <p>
+          返回 <a href="/">首页（四模块菜单）</a>；采购模块的表单与示例在
+          <a href="/purchase.html">/purchase.html</a>；业务操作台在
+          <a href="/app.html">/app.html</a>。
+        </p>
       </header>
 
       <div className="stack">

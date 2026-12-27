@@ -1,0 +1,151 @@
+/* 学习站样式：菜单 + 演示表单 + 教程区。只作用于 learn.html，不覆盖主站。 */
+
+.learn-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 4px;
+}
+
+.learn-nav button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.learn-nav button small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.learn-nav button.is-active {
+  border-color: #111827;
+  background: #111827;
+  color: #fff;
+}
+
+.learn-nav button.is-active small {
+  color: #cbd5e1;
+}
+
+/* 演示表单 */
+.demo-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin: 14px 0;
+}
+
+.demo-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.demo-field label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.demo-field input,
+.demo-field select {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+}
+
+.demo-form button[type="submit"] {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.demo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.demo-result {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f6f8fa;
+}
+
+.demo-result p {
+  margin: 4px 0;
+}
+
+/* 教程区 */
+.learn-legend {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 4px 0 12px;
+}
+
+.learn-section {
+  margin: 18px 0;
+}
+
+.learn-section h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.learn-section p {
+  margin: 6px 0;
+  line-height: 1.7;
+}
+
+.learn-code {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+
+.learn-table {
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.learn-table th,
+.learn-table td {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.learn-table th {
+  background: #f6f8fa;
+}
+
+@media (max-width: 860px) {
+  .learn-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .demo-form {
+    grid-template-columns: 1fr;
+  }
+}
