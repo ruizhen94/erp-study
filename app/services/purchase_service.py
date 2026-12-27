@@ -25,6 +25,7 @@ def collect_evidence(payload: PurchaseRequestIn) -> Evidence:
             payload.supplier_id, payload.material_id
         ),
         budget=purchase_repository.get_budget(payload.material_id),
+        quantity=payload.quantity,
     )
 
 

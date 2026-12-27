@@ -1,0 +1,157 @@
+/* 独立摘要页面的补充样式：不改动 styles.css，只在它的基础上补齐控件的样式。 */
+
+.field--wide {
+  grid-column: 1 / -1;
+}
+
+select,
+textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--text);
+  background: #fff;
+}
+
+textarea {
+  resize: vertical;
+}
+
+select:focus,
+textarea:focus {
+  outline: 2px solid rgba(214, 51, 132, 0.25);
+  border-color: var(--accent);
+}
+
+/* completed 复用 styles.css 的绿色；这里只补新增的两个状态 */
+.badge--approval_required {
+  color: #9a6700;
+  border-color: #d4a72c;
+  background: #fff8c5;
+}
+
+.badge--blocked {
+  color: var(--danger);
+  border-color: #ff8182;
+  background: #ffebe9;
+}
+
+.notice {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.notice--error {
+  color: var(--danger);
+  background: #ffebe9;
+  border: 1px solid #ff8182;
+}
+
+/* 教学版与实战版共用的排版 */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.card__head h2 {
+  margin: 0;
+}
+
+.card h3 {
+  margin: 20px 0 6px;
+  font-size: 15px;
+}
+
+.plain-list {
+  margin: 8px 0;
+  padding-left: 22px;
+  line-height: 1.8;
+}
+
+.plain-list li {
+  margin-bottom: 6px;
+}
+
+.hint-inline {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* 示例库 */
+.toolbar {
+  display: flex;
+  gap: 8px;
+}
+
+.examples {
+  display: grid;
+  gap: 12px;
+}
+
+.example {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.example p {
+  margin: 6px 0;
+}
+
+.example__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.example__meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.example__result {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #f6f8fa;
+}
+
+.example__result p {
+  margin: 2px 0;
+  font-size: 13px;
+}
+
+.example__result--ok {
+  border-color: #4ac26b;
+  background: #f0fff4;
+}
+
+.example__result--fail {
+  border-color: #ff8182;
+  background: #ffebe9;
+}
+
+.example pre {
+  max-height: 220px;
+  margin: 8px 0 0;
+  overflow-x: auto;
+  font-size: 12px;
+}
