@@ -19,12 +19,19 @@ export class RagApiError extends Error {
   }
 }
 
-/** 统一错误文案：把 4xx 与网络异常分开，两个面板共用一份 */
+/** 统一错误文案：把「连不上」「路由不存在」「参数不合法」三种情况分开，两个面板共用一份 */
 export function describeRagError(exc: unknown): string {
   if (exc instanceof RagApiError) {
+    // 404 不是「查不到资料」（那是 200），而是 /rag 路由没挂上：
+    // 常见原因是启动成了 app.main:app 或 app.mcp_app:app
+    if (exc.status === 404) {
+      return `路由不存在（404）：确认后端用 app.rag_app:app 启动（app.main / app.mcp_app 里没有 /rag）。`;
+    }
     return `请求失败（${exc.status}）：${exc.message}`;
   }
-  return "网络异常：确认后端用 app.rag_app:app 启动在 8000 端口。";
+  // fetch 抛错只可能是连不上：后端没起、端口不对、Vite 代理没生效
+  const detail = exc instanceof Error ? exc.message : String(exc);
+  return `网络异常（${detail}）：确认后端已用 app.rag_app:app 启动在 8000 端口，且前端由 npm run dev 在 5173 提供。`;
 }
 
 /** FastAPI 错误体：{detail: "文案"} 或 {detail: [{loc, msg}]} */
