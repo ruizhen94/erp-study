@@ -1,7 +1,7 @@
 // 学习站内容：四个模块的学习案例。纯数据，渲染在 learn-main.tsx。
 // 文本里的 **红字** 是重点 / 面试高频，__青字__ 是难点 / 易错点，`代码` 是行内代码。
 
-export type ModuleKey = "purchase" | "evidence" | "langgraph" | "llm";
+export type ModuleKey = "purchase" | "evidence" | "langgraph" | "llm" | "mcp";
 
 export interface LearnSection {
   title: string;
@@ -228,6 +228,94 @@ const done = await decidePurchaseWorkflow(run.run_id, "approved");`,
         title: "五、三个入口都在",
         paragraphs: [
           "本页 LLM 模块包含教学版、实战版与全部 30 条示例；旧地址 `/llm.html` 与独立采购页 `/purchase.html` 都保留，内容没有删减。",
+        ],
+      },
+    ],
+  },
+  {
+    key: "mcp",
+    menu: "MCP 合同服务",
+    caption: "工具 / 资源 / 提示词",
+    title: "MCP 合同服务：教学版、实战版与协议边界",
+    subtitle:
+      "教学版自动跑一次固定调用并讲四层结构；实战版可以切角色、改参数、触发越权与参数错误；第三个面板演示资源、提示词与审计。",
+    sections: [
+      {
+        title: "一、MCP 在解决什么问题",
+        paragraphs: [
+          "模型不知道你的系统里有什么能力，也不知道参数长什么样。MCP 把「能力清单」标准化：客户端先握手拿到 `tools / resources / prompts`，再按契约调用。",
+          "**工具（tool）是模型可主动调用的函数；资源（resource）是按 URI 读取的只读文本；提示词（prompt）是只渲染不执行的模板。** 三者边界清楚了，服务端才不会把常量塞进每次调用。",
+          "__难点：协议只规定「怎么调」，不规定「能不能调」。权限、租户隔离、审计全部是服务端自己的责任。__",
+        ],
+        table: {
+          head: ["原语", "本模块的例子 / 特点"],
+          rows: [
+            ["tool", "contract_lookup / contract_evidence / contract_status，有入参出参、可审计"],
+            ["resource", "contract://schema、contract://policy/permission，只读上下文"],
+            ["prompt", "summarize_contract，渲染文本，不调用模型"],
+          ],
+        },
+      },
+      {
+        title: "二、两种传输，一份注册表",
+        paragraphs: [
+          "真实 MCP 客户端走 stdio（`app/mcp_server.py`），浏览器没法直接说 stdio，所以额外做了 HTTP 调试口（`app/api/mcp.py`）。两条传输共用 `app/models/mcp.py` 的注册表。",
+          "**同一个工具在两条传输上必须有相同的错误码和审计字段，否则等于维护两套服务。**",
+          "__难点：身份来源不同——stdio 从进程环境读 `MCP_TENANT_ID` / `MCP_ROLE`，HTTP 从请求头读；工具入参里永远没有这两个字段。__",
+        ],
+        table: {
+          head: ["传输", "使用方 / 身份来源"],
+          rows: [
+            ["stdio", "MCP 客户端（Claude、IDE 插件）/ 进程环境变量"],
+            ["http", "浏览器调试页 / 请求头 X-Mcp-Tenant、X-Mcp-Role"],
+          ],
+        },
+      },
+      {
+        title: "三、HTTP 200 也可能失败",
+        paragraphs: [
+          "工具调用的 HTTP 状态码恒为 200，失败在响应体的 `ok` 与 `error.code` 里：`-32601` 工具不存在、`-32602` 参数不合法、`-32001` 越权。",
+          "**前端要判断两层：先 `response.ok`（网络与路由），再 `body.ok`（协议与业务）。**",
+          "__易错：只判 `response.ok` 会把越权当成成功；只判 `body.ok` 又会把 404 当成网络错误。__",
+        ],
+        table: {
+          head: ["错误码 / 状态", "场景与前端处理"],
+          rows: [
+            ["-32601", "工具名写错：提示从能力清单里选，不要重试"],
+            ["-32602", "参数不合法：展示 error.data.errors，定位到字段"],
+            ["-32001", "角色越权：提示切换角色或申请权限"],
+            ["422", "缺 X-Mcp-Tenant 头：这是请求层配置错误，不是业务失败"],
+            ["404", "资源 / 提示词不存在：先拉能力清单再读"],
+          ],
+        },
+      },
+      {
+        title: "四、能力清单驱动 UI",
+        paragraphs: [
+          "工具按钮来自 `GET /mcp/catalog?role=buyer`。切到 viewer 后带价格的两个工具会从列表里消失，只剩 `contract_status`。",
+          "**能看到的工具 = 后端允许调用的工具。** 前端不该自己维护一份权限表，也不该用 `disabled` 假装越权。",
+          "__难点：换角色后原选中的工具可能不可见，必须回退到第一个可用工具，并把旧参数、旧结论一起清空。__",
+        ],
+        code: `const catalog = await fetch("/api/mcp/catalog?role=buyer").then((r) => r.json());
+
+const res = await fetch("/api/mcp/tools/contract_lookup/call", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",   // 有 body 才需要
+    "X-Mcp-Tenant": "tenant-demo",        // 身份：请求头
+    "X-Mcp-Role": "buyer",
+  },
+  body: JSON.stringify({ arguments: { supplier_id: "SUPPLIER-123", material_id: "MOTOR-42" } }),
+});
+// 200 + { ok: true, result, audit } 或 { ok: false, error: { code, message, data } }`,
+      },
+      {
+        title: "五、React 侧的四个坑",
+        paragraphs: [
+          "**effect 依赖只放决定请求的参数（role、reloadKey），并在清理函数里把取消标记置真**；否则快速切角色时，旧响应会覆盖新结果。",
+          "__受控表单：动态字段用 `Record<string, string>` 存，更新时用 `setState((current) => ({ ...current, [key]: value }))`，不要直接改对象。__",
+          "**换工具要重置参数与结论**，`useEffect([selected])` 做的就是这件事，否则会出现参数属于 A、结论来自 B 的假象。",
+          "__展示金额：后端 Decimal 序列化成字符串 `\"2850\"`，前端原样展示，别 `Number()` 再格式化。__",
         ],
       },
     ],

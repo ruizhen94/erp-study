@@ -4,6 +4,9 @@ import { createRoot } from "react-dom/client";
 import LlmExamplesPanel from "./LlmExamplesPanel";
 import LlmSummaryPanel from "./LlmSummaryPanel";
 import LlmTeachingPanel from "./LlmTeachingPanel";
+import McpAssetsPanel from "./McpAssetsPanel";
+import McpConsolePanel from "./McpConsolePanel";
+import McpTeachingPanel from "./McpTeachingPanel";
 import PatchPlayground from "./PatchPlayground";
 import PurchasePlayground from "./PurchasePlayground";
 import WorkflowPlayground from "./WorkflowPlayground";
@@ -12,8 +15,8 @@ import { RichText } from "./RichText";
 import "./styles.css";
 import "./learn.css";
 
-// 首页即学习站：菜单切换四个模块，每个模块 = 可点的演示 + 带高亮的学习案例。
-// 原业务操作台移到 /app.html；/llm.html 与 /purchase.html 保留。
+// 首页即学习站：菜单切换五个模块，每个模块 = 可点的演示 + 带高亮的学习案例。
+// 原业务操作台移到 /app.html；/llm.html、/mcp.html 与 /purchase.html 保留。
 function readHash(): ModuleKey {
   const key = window.location.hash.replace("#", "");
   return MODULES.some((item) => item.key === key) ? (key as ModuleKey) : "purchase";
@@ -41,6 +44,15 @@ function Demo({ moduleKey }: { moduleKey: ModuleKey }) {
       <>
         <WorkflowPlayground />
         <LlmExamplesPanel category="workflow" title="工作流演示：5 条可重放用例" />
+      </>
+    );
+  }
+  if (moduleKey === "mcp") {
+    return (
+      <>
+        <McpTeachingPanel />
+        <McpConsolePanel />
+        <McpAssetsPanel />
       </>
     );
   }
@@ -72,13 +84,14 @@ function LearnApp() {
   return (
     <main className="page">
       <header className="page__head">
-        <h1>四模块学习站：演示案例 + 学习案例</h1>
+        <h1>五模块学习站：演示案例 + 学习案例</h1>
         <p>
           菜单切换模块。演示区真实调用后端；学习案例从“这个模块管什么”讲到“难点在哪”。
           <span style={{ color: "#d63384" }}> 红色是重点 / 面试高频</span>，
           <span style={{ color: "#0b7285" }}>青色是难点 / 易错点</span>。
           业务操作台在 <a href="/app.html">/app.html</a>，LLM 专页
-          <a href="/llm.html">/llm.html</a>、采购专页
+          <a href="/llm.html">/llm.html</a>、MCP 专页
+          <a href="/mcp.html">/mcp.html</a>、采购专页
           <a href="/purchase.html">/purchase.html</a> 都保留。
         </p>
       </header>

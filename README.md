@@ -89,6 +89,13 @@ python -m uvicorn app.main:app --reload --port 8000
 
 `--reload` 表示改完后端代码自动重启（开发环境用）；部署环境要去掉它，避免多进程监听文件。
 
+> 前端学习站与专页会调 LLM 与 MCP 接口，这些路由不在 `app.main:app` 里：
+> 一次跑全站用 `app.mcp_app:app`（主站 + LLM + MCP），只要 LLM 用 `app.llm_app:app`。
+>
+> ```powershell
+> .\.venv\Scripts\python.exe -m uvicorn app.mcp_app:app --reload --port 8000
+> ```
+
 **终端 2：前端**（两种 shell 写法相同）
 
 ```bash
@@ -100,7 +107,9 @@ npm run dev
 
 | 地址 | 说明 |
 | --- | --- |
-| http://localhost:5173 | 前端页面 |
+| http://localhost:5173 | 前端学习站（五模块菜单） |
+| http://localhost:5173/mcp.html | MCP 专页：教学版 + 实战版 + 资源/提示词/审计 |
+| http://localhost:5173/llm.html | LLM 专页 |
 | http://127.0.0.1:8000/docs | 后端 Swagger 接口文档 |
 | http://127.0.0.1:8000/health | 健康检查，返回 `{"status":"ok"}` |
 
@@ -124,6 +133,8 @@ npm run dev
 | 前端类型检查 + 构建 | `cd web; npm run build` |
 | 预览构建产物 | `cd web; npm run preview` |
 | 运行后端测试 | `.\.venv\Scripts\python.exe -m pytest` |
+| MCP 领域自检（不启服务） | `.\.venv\Scripts\python.exe -m app.models.mcp` |
+| MCP 真实 stdio 服务（需 fastmcp） | `.\.venv\Scripts\python.exe -m app.mcp_server` |
 | 跑 Pydantic 练习脚本 | `.\.venv\Scripts\python.exe "app\schemas\purchase.py"` |
 | 跑证据模型练习脚本 | `.\.venv\Scripts\python.exe "app\schemas\evidence.py"` |
 
@@ -232,6 +243,12 @@ note/                       学习笔记
 | POST | `/evidence/patches/{id}/submit` | 提交审批（状态非法返回 409） |
 | POST | `/workflows/purchase/run` | 启动采购工作流（LangGraph，201） |
 | POST | `/workflows/purchase/{run_id}/approve` | 审批暂停中的工作流（不存在/已结束 404） |
+| GET | `/mcp/teaching-demo` | MCP 教学版：分层、概念、规则 + 一次真实调用 |
+| GET | `/mcp/catalog` | MCP 能力清单（按 `role` 过滤工具） |
+| POST | `/mcp/tools/{tool_name}/call` | 调用 MCP 工具（恒 200，失败看 `ok` / `error.code`） |
+| GET | `/mcp/resources/read` | 读取 MCP 资源（URI 不存在 404） |
+| POST | `/mcp/prompts/{name}/render` | 渲染 MCP 提示词（参数不匹配 422） |
+| GET | `/mcp/audit` | MCP 调用审计（内存最近 50 条） |
 
 ## 9. 笔记索引
 
@@ -246,3 +263,5 @@ note/                       学习笔记
 | `note/6.最小业务流程总结.md` | 最小业务流程的一页速查 |
 | `note/7.langGraph教程与重构记录.md` | 从教学脚本到可联调接口 + 前端的完整重构过程 |
 | `note/8.langGraph详细讲解.md` | LangGraph 概念逐块拆解：State / 节点 / 条件边 / interrupt |
+| `note/14.MCP分层重构与教学实战实现.md` | MCP 从单文件脚本到分层服务：问题清单、12 步后端、9 步前端、React 难点 |
+| `note/15.MCP完整学习教程.md` | MCP 协议、握手、三原语、安全、落地骨架、20 道面试题 |
