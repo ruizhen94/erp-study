@@ -1,0 +1,206 @@
+/* OPA 面板补充样式：不改 styles.css / llm-panel.css / mcp-panel.css / rag-panel.css，
+   只补新增控件。类名统一加 opa- 前缀，避免和其他面板的 .mcp-* / .rag-* 重名。 */
+
+/* 下拉框：styles.css 只给了 input，这里补 select（与 rag-panel.css 同一套观感） */
+select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+  color: var(--text);
+  background: #fff;
+}
+
+select:focus {
+  outline: 2px solid rgba(214, 51, 132, 0.25);
+  border-color: var(--accent);
+}
+
+/* 教学版：每个固定样例一块，块之间用虚线隔开，避免五个案例糊成一坨 */
+.opa-case {
+  margin: 12px 0;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.opa-case:last-of-type {
+  border-bottom: none;
+}
+
+.opa-case__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 决策徽章：三档颜色与语义一一对应，新增档位必须在这里补一条 */
+.badge.opa-decision--allow {
+  color: var(--ok);
+  border-color: #4ac26b;
+  background: #dafbe1;
+}
+
+.badge.opa-decision--approval_required {
+  color: #9a6700;
+  border-color: #d4a72c;
+  background: #fff8c5;
+}
+
+.badge.opa-decision--deny {
+  color: var(--danger);
+  border-color: #ff8182;
+  background: #ffebe9;
+}
+
+/* 写回状态：idempotent_hit 是「成功但没重复写」，用中性色，不要标成红 */
+.badge.opa-write--written {
+  color: var(--ok);
+  border-color: #4ac26b;
+  background: #dafbe1;
+}
+
+.badge.opa-write--idempotent_hit {
+  color: #0b7285;
+  border-color: #66d9e8;
+  background: #e3fafc;
+}
+
+.badge.opa-write--failed {
+  color: var(--danger);
+  border-color: #ff8182;
+  background: #ffebe9;
+}
+
+/* 审批状态 */
+.badge.opa-approval--pending {
+  color: #9a6700;
+  border-color: #d4a72c;
+  background: #fff8c5;
+}
+
+.badge.opa-approval--approved {
+  color: var(--ok);
+  border-color: #4ac26b;
+  background: #dafbe1;
+}
+
+.badge.opa-approval--rejected {
+  color: var(--danger);
+  border-color: #ff8182;
+  background: #ffebe9;
+}
+
+/* 规则表：与 rag-table 同一套密度，方便对照 */
+.opa-table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.opa-table th,
+.opa-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.opa-table th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* 规则通过 / 不通过：颜色是辅助，文字本身也要能读懂 */
+.opa-pass {
+  color: var(--ok);
+}
+
+.opa-fail {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* 结论文本：和普通讲解段落拉开距离 */
+.opa-answer {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  background: #fff8f8;
+  border-radius: 0 6px 6px 0;
+  font-size: 14px;
+}
+
+/* 概念列表 */
+.opa-concepts {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0;
+  font-size: 14px;
+}
+
+.opa-concepts dt {
+  font-weight: 600;
+}
+
+.opa-concepts dd {
+  margin: 2px 0 0;
+}
+
+.opa-concept__meaning {
+  display: block;
+  color: var(--text);
+  font-size: 13px;
+}
+
+/* 角色 / 证据标签 */
+.opa-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.opa-tag {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #f6f8fa;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* 拒绝原因：多条时换行展示，不挤在一行 */
+.opa-deny {
+  display: inline-block;
+  margin-right: 8px;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+/* 输入哈希很长：允许断词，别把卡片撑破 */
+.opa-hash {
+  word-break: break-all;
+  font-size: 12px;
+}
+
+/* 复选框行：和按钮行共用 .actions 的间距 */
+label.opa-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+/* 预设按钮：比主按钮轻，避免一堆按钮抢视觉焦点 */
+button.opa-preset {
+  padding: 6px 10px;
+  color: var(--text);
+  background: #fff;
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+button.opa-preset:hover:not(:disabled) {
+  border-color: var(--accent);
+}

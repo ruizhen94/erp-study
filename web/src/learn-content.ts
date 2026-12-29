@@ -1,7 +1,7 @@
-// 学习站内容：四个模块的学习案例。纯数据，渲染在 learn-main.tsx。
+// 学习站内容：七个模块的学习案例。纯数据，渲染在 learn-main.tsx。
 // 文本里的 **红字** 是重点 / 面试高频，__青字__ 是难点 / 易错点，`代码` 是行内代码。
 
-export type ModuleKey = "purchase" | "evidence" | "langgraph" | "llm" | "mcp" | "rag";
+export type ModuleKey = "purchase" | "evidence" | "langgraph" | "llm" | "mcp" | "rag" | "opa";
 
 export interface LearnSection {
   title: string;
@@ -400,6 +400,98 @@ body:    { "question": "motor-42 库存是否低于安全库存", "top_k": 3 }
           "**证据列表用 `chunk_id` 做 key**；用数组下标时，结果条数一变，卡片状态就会错位到新数据上。",
           "__`score` 只是后端打分，前端不做归一化、不按分数重排；排序策略属于后端，前端重排会让页面顺序和接口顺序不一致。__",
           "面试还会问：RAG 怎么评估？答 recall@k（召回有没有找到）、faithfulness（答案有没有超出证据）、引用准确率（引用的片段是否真的支持结论）。",
+        ],
+      },
+    ],
+  },
+  {
+    key: "opa",
+    menu: "OPA 策略",
+    caption: "默认拒绝 / 审批闸门 / 幂等写回",
+    title: "OPA 策略网关：教学版、实战版与前端要点",
+    subtitle:
+      "教学版用五个固定样例走完「契约 → 规则 → 决策 → 审批 → 幂等写回」；实战版可以切角色、改工具、手动去掉证据与幂等键，看三种结论如何出现。独立页面在 /opa.html。",
+    sections: [
+      {
+        title: "一、OPA 在解决什么问题",
+        paragraphs: [
+          "「谁能写回、要不要审批、缺证据能不能放行」是业务规则，不是接口逻辑。写进 if 里，改一次规则要发一次版，也回答不了「上周谁能写回」这类审计问题。",
+          "**OPA（Open Policy Agent）把策略抽成可评审、可测试、可版本化的产物：输入是「身份 + 申请」，输出是 allow / approval_required / deny 三种决策。**",
+          "__边界：OPA 只负责判断，不负责执行。真正的写回、审批单、幂等去重仍然在业务系统里做；策略通过不等于数据已经改好。__",
+        ],
+        table: {
+          head: ["职责", "本项目的落点"],
+          rows: [
+            ["策略原文与版本", "app/repositories/opa_policy_repository.py（Rego v2）"],
+            ["规则判断（纯函数）", "app/models/opa.py 的 evaluate_attempt()"],
+            ["工具契约（风险 / 角色）", "同一个仓储的 TOOL_CONTRACTS 注册表"],
+            ["审批单 / 授权 / 幂等写回", "app/repositories/opa_record_repository.py"],
+            ["身份", "请求头 X-Opa-Tenant / X-Opa-Role，业务入参里没有"],
+          ],
+        },
+      },
+      {
+        title: "二、一次高风险写回的五步",
+        paragraphs: [
+          "五步一一对应真实函数：构造 `PolicyScope` → `evaluate_attempt()` 逐条规则 → 决策与路由 → 审批单与 `grant` → 幂等写回。",
+          "**教学版每一步都带「本次结果」的数字（几条规则通过、拒绝原因、路由节点），讲解和接口不会各说各的。**",
+          "__难点：这五步里只有评估可以换成「HTTP 调 OPA /v1/data/agentos/purchase」，审批与幂等是业务自己的事，不能一起丢给策略引擎。__",
+        ],
+        code: `POST /api/opa/execute
+headers: X-Opa-Tenant: hy-equipment, X-Opa-Role: buyer
+body:    { "task_id": "task_motor42_001", "tool_name": "erp.purchase.create_request",
+           "material_id": "MOTOR-42", "supplier_id": "SUP-ACME", "quantity": 12,
+           "evidence_refs": ["ev_inventory", "ev_contract"],
+           "idempotency_key": "purchase:task_motor42_001:MOTOR-42:SUP-ACME" }
+
+200 → { decision: { decision: "approval_required", route: "request_approval", ... },
+        approval: { approval_id: "ar_0001", status: "pending" },
+        write_back: null, message }`,
+      },
+      {
+        title: "三、默认拒绝与「谁说了算」",
+        paragraphs: [
+          "没有规则明确允许的一律拒绝。本模块用四条规则拦住：工具未被 block、角色在允许列表、证据满足契约、幂等键满足契约。",
+          "**风险等级只从服务端 `ToolContract` 读，请求体里没有这个字段。** 原始 Rego 信任 `input.tool.risk_level`，调用方把写工具标成 read 就能绕过审批——这是策略网关最典型的越权路径。",
+          "__易错：为了让页面通过，前端自己补一个 risk_level。重构后的契约 `extra=\"forbid\"`，多传字段直接 422。__",
+        ],
+        table: {
+          head: ["输入 / 角色", "结论与原因"],
+          rows: [
+            ["create_request + buyer + 证据 + 幂等键", "approval_required → request_approval"],
+            ["purchase.cancel + buyer + 凭据齐全", "allow → write_back_erp"],
+            ["create_request 缺证据", "deny，missing_evidence"],
+            ["create_request + viewer", "deny，role_not_allowed"],
+            ["purchase.bulk_write + admin", "deny，tool_blocked（连审批单都不生成）"],
+          ],
+        },
+      },
+      {
+        title: "四、幂等键与审批授权",
+        paragraphs: [
+          "幂等键由业务字段生成：`purchase:{task_id}:{material_id}:{supplier_id}`。同一个键无论提交多少次，外部系统只生效一次。",
+          "**本模块演示三层幂等：重复执行返回同一张待审批单；审批通过后再执行返回 `idempotent_hit`；写回缓存用同一个外部单号。** __前端用 Date.now() 或随机数当幂等键，等于没有幂等，重试一次 ERP 里就多一条采购单。__",
+          "审批通过签发 `grant`，其中 `token_ref` 只是「密钥在哪」的指针，不是密钥本身。**审批人角色与审批单状态是两道独立检查：非 purchase_manager / admin → 403，非 pending → 409，跨租户 → 404。**",
+        ],
+        table: {
+          head: ["状态 / 接口", "前端该怎么处理"],
+          rows: [
+            ["approval.status = pending", "显示批准 / 拒绝按钮，并把 approval_id 记下来"],
+            ["409 已处理过", "刷新审批单状态，不要重复提交"],
+            ["403 没有审批权", "提示切到 purchase_manager / admin，而不是重登"],
+            ["write_back.status = idempotent_hit", "展示首次外部单号，说明本次未重复写回"],
+            ["write_back.status = failed", "展示 error_type；同一幂等键可重试"],
+          ],
+        },
+      },
+      {
+        title: "五、前端四个坑与两个面试点",
+        paragraphs: [
+          "**身份走请求头，两个都必填**：漏传是 422，不是空结果；`X-Opa-Tenant` / `X-Opa-Role` 放进 body 等于让前端自报权限。",
+          "**HTTP 200 不等于允许执行**：allow / approval_required / deny 都是 200，前端要分三层判断——`response.ok` → `decision` → `next_step / route`。",
+          "__React 难点：审批通过后 `execution.approval.status` 仍是 pending，它是点击执行那一刻的快照。审批结果必须单独存一份再渲染，不能就地改旧对象。__",
+          "__另一个坑：换角色、换工具、改证据开关都必须清空旧结论，否则出现「表单是 viewer、结论来自 buyer」的假象。__",
+          "面试常问：OPA 和业务代码里写 if 有什么区别？答：策略可独立评审与测试、可版本化（决策带 policy_version 与 input_hash）、可跨服务复用；写回与幂等仍在业务侧，策略引擎不碰数据。",
         ],
       },
     ],

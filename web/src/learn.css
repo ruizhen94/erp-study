@@ -140,12 +140,243 @@
   background: #f6f8fa;
 }
 
+/* 实际开发步骤：一条一步，右侧是落点文件 */
+.dev-steps {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.dev-steps li {
+  margin: 10px 0;
+  padding-left: 2px;
+}
+
+.dev-steps li::marker {
+  color: #d63384;
+  font-weight: 600;
+}
+
+.dev-steps__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.dev-steps__head strong {
+  font-size: 13.5px;
+}
+
+.dev-steps__where {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #e3fafc;
+  color: #0b7285;
+  font-size: 11.5px;
+}
+
+.dev-steps p {
+  margin: 4px 0 0;
+  color: #3d444d;
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+/* 面试题：默认收起，点开看答案 */
+.qa-list {
+  display: grid;
+  gap: 8px;
+}
+
+.qa {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+}
+
+.qa[open] {
+  border-color: #ffc9de;
+  background: #fffafc;
+}
+
+.qa summary {
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.qa summary::marker {
+  color: #d63384;
+}
+
+.qa p {
+  margin: 8px 0 2px;
+  color: #3d444d;
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+/* 模块内全文阅读器 */
+.doc-viewer {
+  display: grid;
+  gap: 10px;
+}
+
+.doc-viewer__item {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.doc-viewer__item.is-open {
+  border-color: #c7d2fe;
+  box-shadow: 0 6px 18px rgb(17 24 39 / 6%);
+}
+
+.doc-viewer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #fbfcfd;
+}
+
+.doc-viewer__item.is-open .doc-viewer__head {
+  background: #f5f7ff;
+}
+
+.doc-viewer__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.doc-viewer__meta strong {
+  font-size: 13.5px;
+}
+
+.doc-viewer__meta small {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.doc-viewer__link {
+  color: #0969da;
+  font-size: 11.5px;
+  text-decoration: none;
+}
+
+.doc-viewer__head button {
+  flex: none;
+  padding: 6px 14px;
+  border: 1px solid #111827;
+  border-radius: 999px;
+  background: #111827;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.doc-viewer__head button.is-open {
+  background: #fff;
+  color: #111827;
+}
+
+.doc-viewer__body {
+  padding: 6px 18px 18px;
+  border-top: 1px dashed var(--border);
+}
+
+.doc-viewer__body .notes-content {
+  max-width: none;
+  padding: 0;
+}
+
+@media (max-width: 860px) {
+  .doc-viewer__head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* 四类岗位视角：2 列卡片，每张一个角色 */
+.track-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.track-card {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fbfcfd;
+}
+
+.track-card h3 {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+}
+
+.track-summary {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.track-points {
+  margin: 0;
+  padding-left: 16px;
+  color: #3d444d;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.track-points li {
+  margin: 6px 0;
+}
+
+.track-points li::marker {
+  color: #0b7285;
+}
+
+.track-points strong {
+  display: block;
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+/* 分岗位面试题 */
+.track-qa {
+  margin-top: 12px;
+}
+
+.track-qa h3 {
+  margin: 12px 0 6px;
+  color: #0b7285;
+  font-size: 13px;
+}
+
 @media (max-width: 860px) {
   .learn-nav {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .demo-form {
+    grid-template-columns: 1fr;
+  }
+
+  .track-grid {
     grid-template-columns: 1fr;
   }
 }

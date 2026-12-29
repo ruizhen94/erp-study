@@ -1,0 +1,184 @@
+/* 转型路线页：左侧目录 + 右侧长文，复用 styles.css 的 .page / .card 变量 */
+.career-layout {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin-top: 14px;
+}
+
+.career-toc {
+  position: sticky;
+  top: 14px;
+  display: grid;
+  gap: 2px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.career-toc strong {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.career-toc a {
+  padding: 5px 8px;
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 12.5px;
+  text-decoration: none;
+}
+
+.career-toc a:hover {
+  background: #f3f4f6;
+}
+
+.career-body {
+  display: grid;
+  gap: 14px;
+}
+
+.career-body .card > h2 {
+  margin-top: 0;
+}
+
+.career-kicker {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #111827;
+  color: #fff;
+  font-size: 11px;
+  vertical-align: 2px;
+}
+
+.career-lead {
+  margin: 6px 0 12px;
+  color: #374151;
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+
+.career-h3 {
+  margin: 18px 0 6px;
+  padding-left: 9px;
+  border-left: 3px solid #111827;
+  font-size: 14px;
+}
+
+.career-list {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+
+.career-list li {
+  margin: 5px 0;
+  font-size: 13px;
+  line-height: 1.78;
+}
+
+.career-list--check {
+  padding-left: 0;
+  list-style: none;
+}
+
+.career-list--check li::before {
+  content: "□";
+  margin-right: 7px;
+  color: #9ca3af;
+}
+
+.career-table {
+  width: 100%;
+  margin: 8px 0 4px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.career-table th,
+.career-table td {
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.65;
+}
+
+.career-table th {
+  background: #f6f8fa;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.career-table tbody tr:nth-child(even) {
+  background: #fcfcfd;
+}
+
+.career-flow {
+  margin: 6px 0;
+  padding-left: 22px;
+}
+
+.career-flow li {
+  margin: 5px 0;
+  font-size: 13px;
+  line-height: 1.78;
+}
+
+.career-code {
+  overflow: auto;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid #1f2937;
+  border-radius: 9px;
+  background: #111827;
+  color: #e5e7eb;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre;
+}
+
+.career-note {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border-left: 3px solid #d63384;
+  border-radius: 0 8px 8px 0;
+  background: #fff5f9;
+  font-size: 12.5px;
+  line-height: 1.72;
+}
+
+.career-note--tough {
+  border-left-color: #0b7285;
+  background: #f1fafc;
+}
+
+.career-tagline {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 860px) {
+  .career-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .career-toc {
+    position: static;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    overflow-x: auto;
+  }
+
+  .career-toc strong {
+    display: none;
+  }
+}
