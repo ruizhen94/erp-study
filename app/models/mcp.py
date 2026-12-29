@@ -36,18 +36,20 @@ from app.schemas.mcp import (
 # 1. 协议常量与领域契约：只描述协议词汇与业务数据，不出现 SDK、HTTP 或环境变量
 # =============================================================================
 
+# 以下三项会在握手（initialize）时声明给客户端：版本不一致或名字对不上，客户端会直接断开
 MCP_PROTOCOL_VERSION: Final[str] = "2025-06-18"
 SERVER_NAME: Final[str] = "erp-contract-mcp"
 SERVER_VERSION: Final[str] = "1.0.0"
 
 # JSON-RPC 2.0 标准错误码；-32000 ~ -32099 是 MCP 自定义区
+# 不用 IntEnum：错误码要原样出现在 JSON 报文里，用 int 常量最直观，也方便和前端对照
 PARSE_ERROR: Final[int] = -32700
 INVALID_REQUEST: Final[int] = -32600
-METHOD_NOT_FOUND: Final[int] = -32601
-INVALID_PARAMS: Final[int] = -32602
-INTERNAL_ERROR: Final[int] = -32603
-RESOURCE_NOT_FOUND: Final[int] = -32002
-FORBIDDEN: Final[int] = -32001
+METHOD_NOT_FOUND: Final[int] = -32601  # 工具/方法不存在，重试没有意义
+INVALID_PARAMS: Final[int] = -32602  # 参数没通过契约校验，附带字段级错误
+INTERNAL_ERROR: Final[int] = -32603  # 服务端未预期异常，只记审计不回传堆栈
+RESOURCE_NOT_FOUND: Final[int] = -32002  # 资源 URI 不存在
+FORBIDDEN: Final[int] = -32001  # 角色越权，本项目自定义
 
 
 class McpToolError(Exception):
@@ -101,6 +103,7 @@ def lookup_contract(query: ContractQuery, context: ToolContext) -> ContractToolR
     row = contract_db.find(supplier_id=query.supplier_id, material_id=query.material_id)
 
     if row is None:
+        # 字段仍然填齐（unit_price=None）：下游不用为「查不到」单独写判空分支
         return ContractToolResult(
             contract_id="",
             supplier_id=query.supplier_id,
@@ -133,12 +136,14 @@ def lookup_contract(query: ContractQuery, context: ToolContext) -> ContractToolR
 
 def _handle_lookup(query: ContractQuery, context: ToolContext) -> dict[str, Any]:
     """工具入口：返回可直接序列化的 JSON，金额走 Decimal → 字符串。"""
+    # mode="json" 是这里的关键：Decimal 变成 "2850" 而不是 2850.0，避免浮点误差
     return lookup_contract(query, context).model_dump(mode="json")
 
 
 def _handle_status(query: ContractQuery, context: ToolContext) -> dict[str, Any]:
     """轻量工具：只暴露状态，价格字段不出现在输出契约里。"""
     result = lookup_contract(query, context)
+    # 只挑四个字段返回：viewer 因此拿不到价格，权限差异由「输出契约」保证
     return ContractStatusResult(
         supplier_id=result.supplier_id,
         material_id=result.material_id,
@@ -152,10 +157,12 @@ def _handle_evidence(query: ContractQuery, context: ToolContext) -> dict[str, An
     """把合同结果转成 EvidenceRef：输出必须落在已有证据契约内，不能另造字段。"""
     result = lookup_contract(query, context)
     return EvidenceRef(
+        # evidence_id 由业务键拼出：同样的查询永远得到同一个 ID，下游可据此做幂等
         evidence_id=f"ev_contract_{result.supplier_id}_{result.material_id}".lower(),
         source_system="ContractHub",
         source_type="contract",
         summary=f"合同 {result.contract_id or '(未找到)'} 状态 {result.status}：{result.summary}",
+        # 标签直接复用查询结果：租户标签已在 lookup_contract 里由服务端注入
         permission_tags=result.permission_tags,
     ).model_dump(mode="json")
 
@@ -207,31 +214,35 @@ Handler = Callable[[ContractQuery, ToolContext], dict[str, Any]]
 class ToolSpec:
     """一个工具的完整描述：协议元数据 + 契约 + 权限 + 实现。"""
 
-    name: McpToolName
-    title: str
-    description: str
-    input_model: type[BaseModel]
-    output_model: type[BaseModel]
-    allowed_roles: frozenset[str]
-    handler: Handler
-    read_only: bool = True
+    name: McpToolName            # 协议里的工具名，必须满足 ^[a-zA-Z0-9_-]{1,64}$
+    title: str                   # 给人看的中文名，不参与模型选择
+    description: str             # 给模型看：什么场景该调用它
+    input_model: type[BaseModel]  # 入参契约，同时用于生成 input_schema
+    output_model: type[BaseModel]  # 出参契约，同时用于生成 output_schema
+    allowed_roles: frozenset[str]  # 权限矩阵：不在集合里的角色既看不到也调不到
+    handler: Handler             # 真正的实现，纯函数，不碰传输层
+    read_only: bool = True       # 只读工具才允许客户端在自动模式下批量调用
 
 
 @dataclass(frozen=True, slots=True)
 class ResourceSpec:
-    uri: str
-    name: str
-    description: str
-    mime_type: str
-    reader: Callable[[], str]
+    """只读上下文：按 URI 读取，不占工具调用，也不产生副作用。"""
+
+    uri: str            # 唯一标识，建议 scheme://path，例如 contract://schema
+    name: str           # 资源名，展示用
+    description: str    # 什么时候该读它
+    mime_type: str      # text/plain 或 application/json，客户端据此选择渲染方式
+    reader: Callable[[], str]  # 读取实现：必须无参、无副作用，便于缓存
 
 
 @dataclass(frozen=True, slots=True)
 class PromptSpec:
-    name: str
-    description: str
-    arguments: tuple[str, ...]
-    renderer: Callable[..., str]
+    """提示词模板：只负责渲染，真正调用模型的是客户端。"""
+
+    name: str                    # 模板名，同一服务内唯一
+    description: str             # 这个模板适合什么场景
+    arguments: tuple[str, ...]    # 参数名清单，调用时多传少传都视为契约过期
+    renderer: Callable[..., str]  # 渲染函数，关键字参数名必须与 arguments 一致
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,6 +258,7 @@ class McpRegistry:
     prompts: tuple[PromptSpec, ...]
 
     def find_tool(self, name: str) -> ToolSpec | None:
+        # 工具只有个位数，线性查找足够；上百个再换字典索引，现在没必要提前优化
         return next((spec for spec in self.tools if spec.name == name), None)
 
     def find_resource(self, uri: str) -> ResourceSpec | None:
@@ -261,10 +273,12 @@ class McpRegistry:
 
     def call_tool(self, name: str, arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
         """工具调用的唯一入口：未知工具、越权、参数不合法都在这里拦下。"""
+        # ① 工具是否存在：名字写错属于协议错误，不该走到业务层
         spec = self.find_tool(name)
         if spec is None:
             raise McpToolError(METHOD_NOT_FOUND, f"没有名为 {name} 的工具", {"tool": name})
 
+        # ② 角色是否有权：必须在参数校验之前，避免用参数报错反推契约细节
         if context.role not in spec.allowed_roles:
             raise McpToolError(
                 FORBIDDEN,
@@ -272,6 +286,7 @@ class McpRegistry:
                 {"tool": name, "required_roles": sorted(spec.allowed_roles)},
             )
 
+        # ③ 参数是否合法：合约由 Pydantic 兜底，extra="forbid" 会挡住多余字段
         try:
             query = spec.input_model.model_validate(arguments)
         except ValidationError as exc:
@@ -281,6 +296,7 @@ class McpRegistry:
                 {"errors": _format_errors(exc)},
             ) from exc
 
+        # ④ 执行：到这一步参数类型已被保证，handler 里不再做重复校验
         return spec.handler(query, context)
 
 
@@ -303,6 +319,7 @@ WRITER_ROLES: Final[frozenset[str]] = frozenset({"buyer", "admin"})
 def build_registry() -> McpRegistry:
     """创建注册表；纯内存操作，不连库、不读环境变量，可反复调用。"""
     return McpRegistry(
+        # 三个工具共用同一个输入契约 ContractQuery，权限差异只体现在 allowed_roles
         tools=(
             ToolSpec(
                 name="contract_lookup",
@@ -364,6 +381,8 @@ def build_registry() -> McpRegistry:
 # =============================================================================
 
 if __name__ == "__main__":
+    # 这里刻意不调用 mcp.run()：装上真 SDK 后那会阻塞在 stdio 循环，
+    # 学习时看不到任何输出。真实服务在 app/mcp_server.py。
     from app.repositories.contract_repository import connection_status
 
     print(f"数据库连接：{connection_status()}")

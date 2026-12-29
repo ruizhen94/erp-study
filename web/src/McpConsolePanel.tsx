@@ -49,6 +49,7 @@ export default function McpConsolePanel() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // 卸载或角色切换后，晚到的响应会被丢弃，避免旧角色的清单覆盖新角色
     let cancelled = false;
 
     setCatalogPending(true);
@@ -88,6 +89,7 @@ export default function McpConsolePanel() {
   const selected: McpToolInfo | undefined = catalog?.tools.find(
     (tool) => tool.name === selectedName,
   );
+  // 表单字段完全来自后端 schema，前端不硬编码 supplier_id / material_id
   const properties = selected?.input_schema.properties ?? {};
 
   // 换工具 = 换输入契约，旧参数与旧结论必须一起清掉，否则会出现「参数对不上工具」的假结果
@@ -107,6 +109,7 @@ export default function McpConsolePanel() {
     setError(null);
 
     try {
+      // 信封照收：ok=false 不抛异常，交给结果区按 error.code 展示
       const result = await callMcpTool(selected.name, arguments_, { tenantId: tenant, role });
       setCall(result);
     } catch (exc) {

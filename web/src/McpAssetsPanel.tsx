@@ -38,6 +38,7 @@ export default function McpAssetsPanel() {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
+    // 资源和审计互不依赖，用 Promise.all 并发拉取，少一次串行等待
     let cancelled = false;
 
     Promise.all([fetchMcpCatalog("buyer"), fetchMcpAudit()])
@@ -63,6 +64,7 @@ export default function McpAssetsPanel() {
     setError(null);
 
     try {
+      // 资源是只读文本：读到就替换展示，不做缓存也不改业务状态
       setResource(await readMcpResource(uri));
     } catch (exc) {
       setResource(null);
@@ -77,6 +79,7 @@ export default function McpAssetsPanel() {
     setError(null);
 
     try {
+      // 只渲染成文本，不在这里调用模型：真正的模型调用属于上层应用
       const result = await renderMcpPrompt("summarize_contract", { contract_summary: summary });
       setPromptText(result.text);
     } catch (exc) {

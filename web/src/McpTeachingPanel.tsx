@@ -21,6 +21,7 @@ export default function McpTeachingPanel() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    // 一个 effect 管一次请求：reloadKey 变化就重跑，卸载时用 cancelled 丢弃晚到的响应
     let cancelled = false;
 
     setPending(true);

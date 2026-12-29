@@ -28,7 +28,9 @@ except ModuleNotFoundError:  # 依赖缺失时保持模块可导入，方便查�
 
 def identity() -> tuple[str, McpRole]:
     """从进程环境读身份；生产环境应换成鉴权中间件解析出的令牌信息。"""
+    # 默认值只为了让本地演示能直接跑；真实部署必须显式注入，否则所有调用都落在同一个租户
     tenant_id = os.getenv("MCP_TENANT_ID", "tenant-demo")
+    # cast 只是告诉类型检查器「环境变量里的字符串一定是合法角色」，越界值仍会被注册表拒绝
     role = cast(McpRole, os.getenv("MCP_ROLE", "buyer"))
     return tenant_id, role
 
@@ -46,7 +48,8 @@ def build_server():
 
     server = FastMCP(SERVER_NAME)
 
-    # 传输层只做「签名翻译」：参数名、类型、docstring 就是客户端看到的 schema
+    # 传输层只做「签名翻译」：参数名、类型、docstring 就是客户端看到的 schema。
+    # 这里刻意不写业务逻辑，三个工具全部委托给 _call，保证与 HTTP 口行为一致。
     @server.tool
     async def contract_lookup(supplier_id: str, material_id: str) -> dict:
         """按供应商 + 物料查询合同全文，含单价、版本与权限标签"""
@@ -75,6 +78,7 @@ def build_server():
     @server.prompt
     def summarize_contract(contract_summary: str) -> str:
         """让模型用三句话解释合同对采购任务的影响"""
+        # 提示词同样走服务层：参数集合与模板声明不一致时，这里会直接抛错
         return mcp_service.render_prompt(
             "summarize_contract", {"contract_summary": contract_summary}
         ).text
@@ -86,6 +90,7 @@ def main() -> None:
     server = build_server()
 
     if server is None:
+        # 没装依赖时也把能力清单打出来：看结构不需要先装包
         print(f"[未安装 fastmcp] {SERVER_NAME} v{SERVER_VERSION}（MCP {MCP_PROTOCOL_VERSION}）")
         print("结构与工具已经就绪，安装依赖后同一条命令即可启动真实服务：")
         print(r"  .\.venv\Scripts\python.exe -m pip install fastmcp")
@@ -98,6 +103,7 @@ def main() -> None:
         return
 
     print(f"{SERVER_NAME} v{SERVER_VERSION} 已启动（stdio，MCP {MCP_PROTOCOL_VERSION}）", flush=True)
+    # run() 会阻塞在标准输入输出循环里，只能由 MCP 客户端拉起，不能当普通脚本执行后看输出
     server.run()
 
 

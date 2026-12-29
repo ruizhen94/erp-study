@@ -201,12 +201,14 @@ RPC_EXAMPLES: list[McpRpcExample] = [
 
 
 def _tool_info(spec: ToolSpec) -> McpToolInfo:
+    # Schema 是现算的：契约改了这里自动跟着变，不需要另外维护一份 JSON Schema 常量
     return McpToolInfo(
         name=spec.name,
         title=spec.title,
         description=spec.description,
         input_schema=spec.input_model.model_json_schema(),
         output_schema=spec.output_model.model_json_schema(),
+        # frozenset 的遍历顺序不稳定，排序后保证能力清单每次返回的字段顺序一致
         allowed_roles=sorted(spec.allowed_roles),
         read_only=spec.read_only,
     )
@@ -255,8 +257,10 @@ def _execute(
     request_id: str | None = None,
 ) -> tuple[dict[str, Any] | None, McpRpcError | None, McpAuditEntry]:
     """唯一执行路径：调用 → 捕获协议错误 → 记账。HTTP 与 stdio 都走这里。"""
+    # 调用方传了 request_id 就沿用（教学样例用固定值，便于在审计里认出），否则新生成一个
     resolved_id = request_id or f"req_{uuid4().hex[:12]}"
     context = ToolContext(tenant_id=tenant_id, role=role, request_id=resolved_id)
+    # perf_counter 单调递增，算耗时不受系统时钟回拨影响
     started = time.perf_counter()
 
     result: dict[str, Any] | None = None
@@ -266,9 +270,11 @@ def _execute(
     try:
         result = _REGISTRY.call_tool(tool, arguments, context)
     except McpToolError as exc:
+        # 协议错误：错误码原样保留，前端/客户端按码分支
         error = McpRpcError(code=exc.code, message=exc.message, data=exc.data)
         outcome = OUTCOME_BY_CODE.get(exc.code, "internal_error")
     except Exception:  # noqa: BLE001 - 兜底：未预期异常只记审计，不回传堆栈
+        # 兜底：任何未预期异常都收敛成 -32603，细节只留在审计里，避免泄露实现
         error = McpRpcError(code=INTERNAL_ERROR, message="工具执行异常，已记录审计")
         outcome = "internal_error"
 
@@ -283,6 +289,7 @@ def _execute(
         tags=[f"tenant:{tenant_id}", f"tool:{tool}"],
         created_at=datetime.now(timezone.utc),
     )
+    # 失败调用也要记账，否则「为什么失败」永远查不到；左端入队保证最新在前
     _AUDIT.appendleft(audit)
     return result, error, audit
 
@@ -319,6 +326,7 @@ def invoke_tool_strict(
     """stdio 服务的形状：失败必须抛 McpToolError，由 SDK 转成 JSON-RPC error。"""
     result, error, _audit = _execute(tool, arguments, tenant_id=tenant_id, role=role)
     if error is not None:
+        # stdio 没有 HTTP 状态码可用，失败只能抛异常，让 SDK 包成 JSON-RPC error
         raise McpToolError(error.code, error.message, error.data)
     return result or {}
 
@@ -339,6 +347,7 @@ def render_prompt(name: str, arguments: dict[str, str]) -> McpPromptOut:
 
     expected = set(spec.arguments)
     provided = set(arguments)
+    # 用集合严格比较：少传会让模板残留 {占位符}，多传说明客户端契约已过期
     if expected != provided:
         raise McpArgumentError(
             f"参数不匹配：需要 {sorted(expected)}，收到 {sorted(provided)}"

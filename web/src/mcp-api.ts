@@ -45,6 +45,7 @@ function formatDetail(body: unknown): string {
     if (Array.isArray(detail)) {
       return detail
         .map((item) => {
+          // loc 的第一段是 "body" / "header"，去掉后前端展示的是真正出错的字段名
           const loc = Array.isArray(item?.loc) ? item.loc.slice(1).join(".") : "";
           return loc ? `${loc}: ${item?.msg}` : String(item?.msg ?? "");
         })
@@ -59,14 +60,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${BASE}${path}`, init);
 
   if (!response.ok) {
+    // 走到这里说明是路由 / 请求头 / 资源不存在这类问题，不是工具的业务结论
     const body: unknown = await response.json().catch(() => null);
     throw new McpApiError(response.status, formatDetail(body));
   }
 
+  // 200 不代表成功：返回体里 ok=false 的情况由调用方判断
   return (await response.json()) as T;
 }
 
 function identityHeaders(identity: McpIdentity): Record<string, string> {
+  // 身份头集中生成，避免某个请求漏带租户，被后端 422 挡住
   return {
     "Content-Type": "application/json",
     "X-Mcp-Tenant": identity.tenantId,

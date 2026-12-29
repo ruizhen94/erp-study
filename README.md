@@ -265,3 +265,4 @@ note/                       学习笔记
 | `note/8.langGraph详细讲解.md` | LangGraph 概念逐块拆解：State / 节点 / 条件边 / interrupt |
 | `note/14.MCP分层重构与教学实战实现.md` | MCP 从单文件脚本到分层服务：问题清单、12 步后端、9 步前端、React 难点 |
 | `note/15.MCP完整学习教程.md` | MCP 协议、握手、三原语、安全、落地骨架、20 道面试题 |
+| `note/16.MCP学习文档.md` | MCP 学习总纲：概念 → 协议 → 服务端 → 前端 → 安全，附导读、自测与速查 |

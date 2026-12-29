@@ -38,6 +38,7 @@ class ContractQuery(BaseModel):
     让调用方在参数里自报身份，等于把权限校验交给调用方自己。
     """
 
+    # extra="forbid"：多传字段直接 422，避免调用方把 supplier 拼成 supplierId 却被静默忽略
     model_config = ConfigDict(extra="forbid")
 
     supplier_id: str = Field(min_length=1, max_length=64, description="供应商编码")
@@ -51,10 +52,12 @@ class ContractToolResult(BaseModel):
     supplier_id: str
     material_id: str
     status: ContractStatus = Field(description="合同状态；not_found 是业务结论，不是异常")
+    # 用 Decimal 而不是 float：金额不允许二进制浮点误差；JSON 输出是字符串 "2850"
     unit_price: Decimal | None = Field(default=None, description="合同单价，序列化为字符串")
     currency: str = Field(default="CNY")
-    version: str = Field(default="")
+    version: str = Field(default="", description="合同版本，写回 ERP 时做乐观锁")
     source_uri: str = Field(default="")
+    # default_factory 而不是默认 []：避免所有实例共享同一个可变列表
     permission_tags: list[str] = Field(default_factory=list, description="服务端注入的租户标签")
     summary: str
 
@@ -78,6 +81,7 @@ class McpToolInfo(BaseModel):
     name: McpToolName
     title: str
     description: str
+    # Schema 不是手写的：由 Pydantic 的 model_json_schema() 现算，契约改了这里自动跟着变
     input_schema: dict[str, Any] = Field(description="由 Pydantic 模型生成，客户端据此生成表单")
     output_schema: dict[str, Any] = Field(description="输出结构，前端可据此渲染结果")
     allowed_roles: list[McpRole]
@@ -132,6 +136,7 @@ class McpCatalogOut(BaseModel):
 class McpToolCallIn(BaseModel):
     """HTTP 调试口的请求体：只有业务参数，身份从请求头取。"""
 
+    # 这里也只允许 arguments 一个字段：想传 tenant_id 的请求会直接 422，而不是被悄悄忽略
     model_config = ConfigDict(extra="forbid")
 
     arguments: dict[str, Any] = Field(default_factory=dict, description="工具入参，按 input_schema 校验")
@@ -148,14 +153,14 @@ class McpRpcError(BaseModel):
 class McpAuditEntry(BaseModel):
     """一次调用的审计记录：谁、在哪个租户、调了什么、结果、耗时。"""
 
-    request_id: str
-    tool: str
+    request_id: str          # 串联上游日志与本次调用的唯一键
+    tool: str                # 用 str 而不是 McpToolName：名字写错的调用也要能记录
     tenant_id: str
     role: McpRole
-    outcome: McpOutcome
+    outcome: McpOutcome      # 结论是枚举，前端按它上色/分支，不用解析错误码
     latency_ms: float
-    tags: list[str]
-    created_at: datetime
+    tags: list[str]          # tenant:<租户> / tool:<工具名>，便于聚合检索
+    created_at: datetime     # 带时区（UTC），前端展示前自行转本地时区
 
 
 class McpToolCallOut(BaseModel):
@@ -239,8 +244,8 @@ class McpTeachingDemoOut(BaseModel):
     layers: list[McpLayer]
     concepts: list[McpConcept]
     rules: list[McpRule]
-    sample: ContractQuery
-    tool_call: McpToolCallOut
-    evidence: dict[str, Any] | None = None
-    prompt_text: str
+    sample: ContractQuery          # 固定输入，保证每次演示结论一致
+    tool_call: McpToolCallOut      # 真实调用信封，和实战版同一个结构
+    evidence: dict[str, Any] | None = None  # 由 contract_evidence 工具产出
+    prompt_text: str               # 渲染后的提示词，只展示不执行
     rpc_examples: list[McpRpcExample]

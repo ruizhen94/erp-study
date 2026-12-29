@@ -39,6 +39,7 @@ def teaching_demo():
 @router.get("/catalog", response_model=McpCatalogOut)
 def catalog(role: McpRole = "buyer"):
     """能力清单：按角色过滤工具，返回 Pydantic 生成的输入输出 Schema。"""
+    # role 用查询参数而不是请求头：清单是只读展示，切角色属于「换视角」，不是一次业务调用
     return mcp_service.catalog(role)
 
 
@@ -46,7 +47,9 @@ def catalog(role: McpRole = "buyer"):
 def call_tool(
     tool_name: str,
     payload: McpToolCallIn,
+    # 没有默认值：缺 X-Mcp-Tenant 时 FastAPI 直接 422，请求根本进不到业务层
     tenant_id: Annotated[str, Header(alias="X-Mcp-Tenant", description="租户 ID，模拟鉴权身份")],
+    # 角色给了默认值只为本地调试方便；生产应由鉴权中间件注入，不要依赖这个默认
     role: Annotated[McpRole, Header(alias="X-Mcp-Role", description="调用角色")] = "buyer",
 ):
     """调用工具：未知工具 / 越权 / 参数不合法都返回 200 + error.code。"""
@@ -64,6 +67,7 @@ def read_resource(uri: str = Query(description="资源 URI，如 contract://sche
     try:
         return mcp_service.read_resource(uri)
     except mcp_service.McpLookupError as exc:
+        # 资源不存在属于路由问题，用 404；工具调用的业务失败才用 200 + error.code
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
@@ -75,6 +79,7 @@ def render_prompt(prompt_name: str, payload: McpPromptRenderIn):
     except mcp_service.McpLookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except mcp_service.McpArgumentError as exc:
+        # 422 表示参数结构不对（请求本身合法），和 400 的语义区分开
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
