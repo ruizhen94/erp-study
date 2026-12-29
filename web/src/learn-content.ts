@@ -1,7 +1,7 @@
 // 学习站内容：四个模块的学习案例。纯数据，渲染在 learn-main.tsx。
 // 文本里的 **红字** 是重点 / 面试高频，__青字__ 是难点 / 易错点，`代码` 是行内代码。
 
-export type ModuleKey = "purchase" | "evidence" | "langgraph" | "llm" | "mcp";
+export type ModuleKey = "purchase" | "evidence" | "langgraph" | "llm" | "mcp" | "rag";
 
 export interface LearnSection {
   title: string;
@@ -316,6 +316,90 @@ const res = await fetch("/api/mcp/tools/contract_lookup/call", {
           "__受控表单：动态字段用 `Record<string, string>` 存，更新时用 `setState((current) => ({ ...current, [key]: value }))`，不要直接改对象。__",
           "**换工具要重置参数与结论**，`useEffect([selected])` 做的就是这件事，否则会出现参数属于 A、结论来自 B 的假象。",
           "__展示金额：后端 Decimal 序列化成字符串 `\"2850\"`，前端原样展示，别 `Number()` 再格式化。__",
+        ],
+      },
+    ],
+  },
+  {
+    key: "rag",
+    menu: "RAG 检索",
+    caption: "裁剪 / 切块 / 召回 / 证据",
+    title: "RAG 检索：教学版、实战版与权限边界",
+    subtitle:
+      "教学版用固定问题跑一遍「裁剪 → 切块 → 召回 → 证据」四步；实战版可以改身份、改问题、改召回条数，看同一句话在不同角色下的差异。独立页面在 /rag.html。",
+    sections: [
+      {
+        title: "一、RAG 在解决什么问题",
+        paragraphs: [
+          "模型不知道你系统里的库存、合同和手册，直接问一定会编。RAG（检索增强生成）先**从自己的资料里捞出证据**，再让模型基于证据回答。",
+          "**RAG 的上限由召回决定：没被召回的片段，模型再强也答不出来；召回了不该看的片段，就是数据泄露。**",
+          "__误区：把 RAG 当成「把文档丢给模型」。没有切块、没有权限裁剪、没有引用，那只是一次性的长文本粘贴。__",
+        ],
+        table: {
+          head: ["环节", "本项目的做法"],
+          rows: [
+            ["文档", "CorpusDoc：doc_id + 版本 + 来源 URI + 权限标签"],
+            ["切块", "按标点断句再装箱，每块带 chunk_id"],
+            ["召回", "关键词打分（真实项目换向量 + 混合检索）"],
+            ["生成", "模板合成，只复述证据，不补外部事实"],
+            ["引用", "EvidenceRef 复用共享契约，可回到原文段落"],
+          ],
+        },
+      },
+      {
+        title: "二、一次检索的四步",
+        paragraphs: [
+          "四步一一对应四个真实函数：构造 `RetrievalScope` → `visible_to()` 裁权限 → `rank()` 打分召回 → `decide_risk()` 判风险并转 `EvidenceRef`。",
+          "**教学版返回的每一步都带「本次结果」的数字（裁掉几篇、命中几条、Top1 多少分），讲解和接口不会各说各的。**",
+          "__难点：这四步里只有「生成」可能换成大模型，其余三步不该依赖任何模型 SDK；混在一起就会像原文件那样，装不上 SDK 整段跑不起来。__",
+        ],
+        code: `POST /api/rag/query
+headers: X-Rag-Tenant: hy-equipment, X-Rag-Role: buyer
+body:    { "question": "motor-42 库存是否低于安全库存", "top_k": 3 }
+
+200 → { answer, risk_level, suggested_actions, evidence[], retrieval: { matched, skipped_by_permission, degraded, chunks[] } }`,
+      },
+      {
+        title: "三、权限裁剪必须在召回前",
+        paragraphs: [
+          "语料带 `tenant:hy-equipment`、`role:buyer` 这类标签；检索前先按租户和角色过滤，越权文档**连分数都不该产生**。",
+          "**响应里的 `skipped_by_permission` 就是被裁掉的文档数：命中 0 条 + 裁掉 4 篇，说明是权限问题，而不是知识库没资料。**",
+          "__面试点：把权限放在生成之后（先答再判断能不能展示），越权内容已经进了模型上下文和日志，等于已经泄露。__",
+        ],
+        table: {
+          head: ["角色", "能检索到的语料"],
+          rows: [
+            ["viewer", "维修手册等文档类资料"],
+            ["buyer", "库存、合同、价差指标、维修手册"],
+            ["admin", "以上全部 + 预算"],
+          ],
+        },
+      },
+      {
+        title: "四、三种结局都是 200",
+        paragraphs: [
+          "有证据（risk=low/medium）、无权限（matched=0 且裁掉多篇）、空结果（matched=0）——**三种都是 HTTP 200**。",
+          "**只有缺身份头、问题太短、top_k 越界才是 422；「查不到」是业务结论，不是错误。**",
+          "__易错：前端把 matched=0 当异常抛出去，页面会显示网络错误，用户以为服务挂了。__",
+        ],
+        table: {
+          head: ["状态", "前端该怎么渲染"],
+          rows: [
+            ["risk=low", "正常展示答案 + 证据卡片"],
+            ["risk=high 且 matched>0", "展示答案，但提示证据薄弱、需人工复核"],
+            ["matched=0 且裁掉多篇", "提示权限不足，建议换角色或申请权限"],
+            ["matched=0 且没裁掉", "提示补充资料，不要显示成请求失败"],
+          ],
+        },
+      },
+      {
+        title: "五、前端四个坑与两个面试点",
+        paragraphs: [
+          "**身份放请求头 `X-Rag-Tenant` / `X-Rag-Role`，两个都必填**；放进 body 等于让前端自报权限。",
+          "__换身份必须同时清掉上一次结论，否则出现「身份 viewer、结论来自 buyer」的假象；这类状态不匹配的 bug 界面看起来完全正常。__",
+          "**证据列表用 `chunk_id` 做 key**；用数组下标时，结果条数一变，卡片状态就会错位到新数据上。",
+          "__`score` 只是后端打分，前端不做归一化、不按分数重排；排序策略属于后端，前端重排会让页面顺序和接口顺序不一致。__",
+          "面试还会问：RAG 怎么评估？答 recall@k（召回有没有找到）、faithfulness（答案有没有超出证据）、引用准确率（引用的片段是否真的支持结论）。",
         ],
       },
     ],

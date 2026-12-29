@@ -9,6 +9,8 @@ import McpConsolePanel from "./McpConsolePanel";
 import McpTeachingPanel from "./McpTeachingPanel";
 import PatchPlayground from "./PatchPlayground";
 import PurchasePlayground from "./PurchasePlayground";
+import RagQueryPanel from "./RagQueryPanel";
+import RagTeachingPanel from "./RagTeachingPanel";
 import WorkflowPlayground from "./WorkflowPlayground";
 import { MODULES, type ModuleKey } from "./learn-content";
 import { RichText } from "./RichText";
@@ -56,6 +58,14 @@ function Demo({ moduleKey }: { moduleKey: ModuleKey }) {
       </>
     );
   }
+  if (moduleKey === "rag") {
+    return (
+      <>
+        <RagTeachingPanel />
+        <RagQueryPanel />
+      </>
+    );
+  }
   return (
     <>
       <LlmTeachingPanel />
@@ -84,14 +94,15 @@ function LearnApp() {
   return (
     <main className="page">
       <header className="page__head">
-        <h1>五模块学习站：演示案例 + 学习案例</h1>
+        <h1>六模块学习站：演示案例 + 学习案例</h1>
         <p>
           菜单切换模块。演示区真实调用后端；学习案例从“这个模块管什么”讲到“难点在哪”。
           <span style={{ color: "#d63384" }}> 红色是重点 / 面试高频</span>，
           <span style={{ color: "#0b7285" }}>青色是难点 / 易错点</span>。
           业务操作台在 <a href="/app.html">/app.html</a>，LLM 专页
           <a href="/llm.html">/llm.html</a>、MCP 专页
-          <a href="/mcp.html">/mcp.html</a>、采购专页
+          <a href="/mcp.html">/mcp.html</a>、RAG 专页
+          <a href="/rag.html">/rag.html</a>、采购专页
           <a href="/purchase.html">/purchase.html</a> 都保留。
         </p>
       </header>

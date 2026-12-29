@@ -89,11 +89,12 @@ python -m uvicorn app.main:app --reload --port 8000
 
 `--reload` 表示改完后端代码自动重启（开发环境用）；部署环境要去掉它，避免多进程监听文件。
 
-> 前端学习站与专页会调 LLM 与 MCP 接口，这些路由不在 `app.main:app` 里：
-> 一次跑全站用 `app.mcp_app:app`（主站 + LLM + MCP），只要 LLM 用 `app.llm_app:app`。
+> 前端学习站与专页会调 LLM、MCP、RAG 接口，这些路由不在 `app.main:app` 里：
+> 一次跑全站用 `app.rag_app:app`（主站 + LLM + MCP + RAG），只要 LLM 用 `app.llm_app:app`，
+> 只要 LLM + MCP 用 `app.mcp_app:app`。
 >
 > ```powershell
-> .\.venv\Scripts\python.exe -m uvicorn app.mcp_app:app --reload --port 8000
+> .\.venv\Scripts\python.exe -m uvicorn app.rag_app:app --reload --port 8000
 > ```
 
 **终端 2：前端**（两种 shell 写法相同）
@@ -107,7 +108,8 @@ npm run dev
 
 | 地址 | 说明 |
 | --- | --- |
-| http://localhost:5173 | 前端学习站（五模块菜单） |
+| http://localhost:5173 | 前端学习站（六模块菜单） |
+| http://localhost:5173/rag.html | RAG 专页：教学版四步 + 实战版检索 + 前端难点 |
 | http://localhost:5173/mcp.html | MCP 专页：教学版 + 实战版 + 资源/提示词/审计 |
 | http://localhost:5173/llm.html | LLM 专页 |
 | http://127.0.0.1:8000/docs | 后端 Swagger 接口文档 |
@@ -134,6 +136,7 @@ npm run dev
 | 预览构建产物 | `cd web; npm run preview` |
 | 运行后端测试 | `.\.venv\Scripts\python.exe -m pytest` |
 | MCP 领域自检（不启服务） | `.\.venv\Scripts\python.exe -m app.models.mcp` |
+| RAG 自检（不启服务、不联网） | `.\.venv\Scripts\python.exe -m app.api.llamaInde_Rag` |
 | MCP 真实 stdio 服务（需 fastmcp） | `.\.venv\Scripts\python.exe -m app.mcp_server` |
 | 跑 Pydantic 练习脚本 | `.\.venv\Scripts\python.exe "app\schemas\purchase.py"` |
 | 跑证据模型练习脚本 | `.\.venv\Scripts\python.exe "app\schemas\evidence.py"` |
@@ -249,6 +252,9 @@ note/                       学习笔记
 | GET | `/mcp/resources/read` | 读取 MCP 资源（URI 不存在 404） |
 | POST | `/mcp/prompts/{name}/render` | 渲染 MCP 提示词（参数不匹配 422） |
 | GET | `/mcp/audit` | MCP 调用审计（内存最近 50 条） |
+| GET | `/rag/teaching-demo` | RAG 教学版：四步拆解、六个概念、六条规则 + 一次真实检索 |
+| GET | `/rag/corpus` | RAG 语料清单（doc_id、版本、权限标签，不含正文） |
+| POST | `/rag/query` | RAG 检索（身份走 `X-Rag-Tenant` / `X-Rag-Role` 请求头，缺头 422） |
 
 ## 9. 笔记索引
 
@@ -266,3 +272,5 @@ note/                       学习笔记
 | `note/14.MCP分层重构与教学实战实现.md` | MCP 从单文件脚本到分层服务：问题清单、12 步后端、9 步前端、React 难点 |
 | `note/15.MCP完整学习教程.md` | MCP 协议、握手、三原语、安全、落地骨架、20 道面试题 |
 | `note/16.MCP学习文档.md` | MCP 学习总纲：概念 → 协议 → 服务端 → 前端 → 安全，附导读、自测与速查 |
+| `note/17.RAG分层重构与教学实战实现.md` | RAG 从单文件 `llamaInde_Rag.py` 到六层：11 条问题、12 步后端、8 步前端、React 难点 |
+| `note/18.RAG完整学习教程.md` | RAG 全链路知识点、评估指标、代码地图与 20 道面试题 |
